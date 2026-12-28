@@ -77,7 +77,7 @@ function chessBoardMarkup() {
   var board=chessGame.board(), legal=chessSelected?chessLegalFor(chessSelected):[], targets=legal.map(m=>m.to);
   var hist=chessGame.history({verbose:true}), last=hist.length?hist[hist.length-1]:null, flipped=chessLocalMode&&chessGame.turn()==="b", out='<div class="board chess-live-board'+(flipped?' local-board-flipped':'')+'" id="main-board" style="transition:none">';
   for(var r=0;r<8;r++) for(var c=0;c<8;c++) {
-    var br=flipped?7-r:r, bc=flipped?7-c:c;
+    var br=r, bc=c;
     var sq=chessSquareName(br,bc), piece=board[br][bc], lightSquare=(br+bc)%2===0;
     var cls="sq "+(lightSquare?"light":"dark");
     if(last&&(last.from===sq||last.to===sq))cls+=" last";
