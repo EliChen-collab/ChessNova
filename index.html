@@ -396,7 +396,7 @@ function accountEscapeHTML(value){
 function accountReady(){
  return !!(window.supabase&&window.CHESSNOVA_SUPABASE_URL&&window.CHESSNOVA_SUPABASE_ANON_KEY&&window.CHESSNOVA_SUPABASE_URL.startsWith('https://')&&window.CHESSNOVA_SUPABASE_ANON_KEY!=='YOUR_SUPABASE_ANON_KEY');
 }
-function accountRedirectURL(){return window.location.origin+window.location.pathname;}
+function accountRedirectURL(){return 'https://elichen-collab.github.io/ChessNova/';}
 function accountInit(){
  if(!accountReady()){accountPaint();return;}
  try{chessNovaClient=window.supabase.createClient(window.CHESSNOVA_SUPABASE_URL,window.CHESSNOVA_SUPABASE_ANON_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});}
@@ -460,7 +460,7 @@ function accountOpen(){
  }else if(chessNovaUser&&chessNovaUser.email_confirmed_at){
   body='<div class="account-signed"><div style="font-size:42px">😺</div><strong>'+accountEscapeHTML(accountDisplayName())+'</strong><p>'+accountEscapeHTML(chessNovaUser.email)+'</p><p class="muted">Email verified · Your rating and preferences sync through encrypted storage.</p><button class="btn ghost" onclick="accountSignOut()">Log out</button></div>';
  }else{
-  body='<div class="field"><label>Email address</label><input id="account-email" type="email" autocomplete="email" placeholder="you@example.com"></div><div class="field" style="margin-top:12px"><label>Password</label><input id="account-password" type="password" autocomplete="current-password" placeholder="At least 12 characters"></div><div class="field" style="margin-top:12px"><label>ChessNova username (for registration)</label><input id="account-username" maxlength="24" autocomplete="nickname" placeholder="Your chess name"></div><p id="account-message" class="muted" style="min-height:18px"></p><div class="account-actions"><button class="btn primary" onclick="accountSubmit(\'login\')">Log in</button><button class="btn ghost" onclick="accountSubmit(\'signup\')">Create account</button></div><button class="account-link" onclick="accountForgotPassword()">Forgot password?</button>';
+  body='<div class="field"><label>Email address</label><input id="account-email" type="email" autocomplete="email" placeholder="you@example.com"></div><div class="field" style="margin-top:12px"><label>Password</label><input id="account-password" type="password" autocomplete="current-password" placeholder="At least 12 characters"></div><div class="field" style="margin-top:12px"><label>ChessNova username (for registration)</label><input id="account-username" maxlength="24" autocomplete="nickname" placeholder="Your chess name"></div><p id="account-message" class="muted" style="min-height:18px"></p><div class="account-actions"><button class="btn primary" onclick="accountSubmit(\'login\')">Log in</button><button class="btn ghost" onclick="accountSubmit(\'signup\')">Create account</button></div><button class="account-link" onclick="accountForgotPassword()">Forgot password?</button><button class="account-link" onclick="accountResendVerification()">Resend verification email</button>';
  }
  document.getElementById('modal-root').innerHTML='<div class="modal-back" onclick="if(event.target===this)accountClose()"><div class="modal account-modal"><button class="account-close" onclick="accountClose()">×</button><div class="eyebrow">CHESSNOVA ACCOUNT</div><h2>'+(accountRecoveryMode?'Choose a new password':chessNovaUser?'Your account':'Welcome to the café')+'</h2><p>'+(accountRecoveryMode?'Set a new password for your account.':chessNovaUser?'Your verified player identity.':'Register with your email, verify it, and sign in securely.')+'</p>'+body+'</div></div>';
 }
@@ -484,6 +484,14 @@ async function accountSubmit(mode){
   chessNovaUser=null;accountMessage('Please verify your email using the link we sent before logging in.');accountPaint();return;
  }
  await accountLoadProfile();accountPaint();accountOpen();toast(mode==='signup'?'Email verified. Welcome to ChessNova!':'Welcome back!');
+}
+async function accountResendVerification(){
+ if(!chessNovaClient)return;
+ let email=document.getElementById('account-email').value.trim().toLowerCase();
+ if(!email){accountMessage('Enter your email address first.');return;}
+ accountMessage('Sending a fresh verification email…');
+ let r=await chessNovaClient.auth.resend({type:'signup',email,options:{emailRedirectTo:accountRedirectURL()}});
+ accountMessage(r.error?r.error.message:'If this address has a pending signup, a new verification email has been sent. Use the newest email and open its link only once.');
 }
 async function accountForgotPassword(){
  if(!chessNovaClient)return;
