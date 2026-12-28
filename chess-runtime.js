@@ -82,7 +82,7 @@ function gamePage() {
   '<div class="player-line"><div class="player-meta"><div class="avatar">'+b[3]+'</div><div><strong>'+b[0]+' <span class="muted">· '+b[1]+'</span></strong><small>ChessNova bot · '+b[2]+'</small></div></div><div class="clock">'+selectedTime+'</div></div>'+
   chessBoardMarkup()+
   '<div class="board-foot"><span>'+status+'</span><span>'+boardSkin+' · '+(chessGame.turn()==="w"?"White":"Black")+" to move"+'</span></div>'+
-  '<div class="player-line" style="margin-top:12px"><div class="player-meta"><div class="avatar">🐱</div><div><strong>Nova Player <span class="muted">· '+chessPlayerRating+'</span></strong><small>You · Playing as White</small></div></div><div class="clock">'+hist.length+' ply</div></div></div>'+
+  '<div class="player-line" style="margin-top:12px"><div class="player-meta"><div class="avatar">🐱</div><div><strong>'+(typeof accountDisplayName==='function'?accountDisplayName():'Guest player')+' <span class="muted">· '+chessPlayerRating+'</span></strong><small>You · Playing as White</small></div></div><div class="clock">'+hist.length+' ply</div></div></div>'+
   '<div class="game-panel"><div class="card"><div class="card-title"><h3>Position evaluation</h3><span class="muted" style="font-size:10px">Material estimate</span></div><div class="eval"><span style="width:'+Math.max(3,Math.min(97,50+Number(chessEvaluation())*5))+'%"></span></div><div style="display:flex;justify-content:space-between;margin-top:7px;font-size:10px;color:var(--muted)"><span>White '+chessEvaluation()+'</span><span>Bot · '+b[1]+' ELO</span></div></div>'+
   '<div class="card"><div class="card-title"><h3>Captured pieces</h3></div><div class="muted" style="font-size:10px">Bot lost</div><div class="captured">'+chessCaptured("w")+'</div><div class="muted" style="font-size:10px;margin-top:10px">You lost</div><div class="captured">'+chessCaptured("b")+'</div></div>'+
   '<div class="card moves-card"><div class="card-title"><h3>Move history</h3><span class="muted" style="font-size:10px">'+hist.length+' moves</span></div><div class="move-list" id="moves">'+chessMoveList()+'</div></div>'+
@@ -198,6 +198,8 @@ function chessApplyRating(result) {
   chessPlayerRD=Math.max(45,Math.round(newRD));
   localStorage.setItem("chessnova-rating",String(chessPlayerRating));
   localStorage.setItem("chessnova-rd",String(chessPlayerRD));
+  if(typeof accountSaveRating==="function")accountSaveRating();
+  if(typeof accountPaint==="function")accountPaint();
   var delta=chessPlayerRating-oldRating;
   return " Rating "+(delta>=0?"+":"")+delta+" · New rating "+chessPlayerRating+".";
 }
