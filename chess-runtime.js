@@ -19,7 +19,7 @@ function chessEnsureGame() {
 function chessSquareName(r,c){return "abcdefgh"[c]+(8-r)}
 function chessPieceHTML(piece) {
   if (!piece) return "";
-  return catPieceSVG(piece.color==="w"?piece.type.toUpperCase():piece.type, piece.color==="w"?"white":"black");
+  return chessPieceVisual(piece.color==="w"?piece.type.toUpperCase():piece.type, piece.color==="w"?"white":"black");
 }
 function chessLegalFor(square) {
   return chessGame ? chessGame.moves({square:square,verbose:true}) : [];
@@ -65,7 +65,7 @@ function chessCaptured(color) {
   if(!chessGame)return "";
   var h=chessGame.history({verbose:true}), pieces=[];
   h.forEach(function(m){if(m.captured && m.color!==color)pieces.push(m.captured)});
-  return pieces.map(function(p){return catPieceSVG(p,color==="w"?"white":"black")}).join("");
+  return pieces.map(function(p){return chessPieceVisual(p,color==="w"?"white":"black")}).join("");
 }
 function chessEvaluation() {
   if(!chessGame)return "—";
