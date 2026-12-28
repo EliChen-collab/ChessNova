@@ -146,6 +146,7 @@ function localGameRestart(){if(!confirm("Start a new local match?"))return;chess
 function localGameExit(){chessLocalMode=false;chessGameId++;chessGame=new Chess();chessSelected=null;chessResult=null;go("play");}
 function startLocalGame(){if(!chessEnsureGame())return;chessLocalMode=true;chessLocalNames={w:"Player 1",b:"Player 2"};chessGame=new Chess();chessGameId++;chessSelected=null;selectedSquare=null;chessResult=null;chessPaused=false;chessRated=false;go("game");}
 \nfunction startGame(t) {
+  chessLocalMode=false;
   selectedTime=t||selectedTime;
   if(!chessEnsureGame()){toast("Chess rules library failed to load.");return}
   selectedSquare=null;chessSelected=null;chessBotThinking=false;chessPaused=false;chessResult=null;chessRated=false;
@@ -179,6 +180,7 @@ function chessPlay(from,to,promotion) {
     chessSelected=null;selectedSquare=null;$("#modal-root").innerHTML="";gameEnded=false;
     chessLastMove=move;render();
     if(chessGame.game_over()){chessFinish();return}
+    if(chessLocalMode){render();return}
     chessBotThinking=true;render();
     var id=chessGameId;
     window.setTimeout(function(){if(id===chessGameId&&!chessPaused&&!chessGame.game_over())chessBotMove()},1350);
@@ -256,6 +258,7 @@ function chessApplyRating(result) {
 }
 function chessFinish() {
   chessBotThinking=false;
+  if(chessLocalMode){chessResult=chessStatusText();render();return;}
   var result=chessGame.in_checkmate()?(chessGame.turn()==="w"?0:1):.5;
   if(chessGame.in_stalemate()||chessGame.in_draw())result=.5;
   chessResult=chessStatusText()+chessApplyRating(result);
