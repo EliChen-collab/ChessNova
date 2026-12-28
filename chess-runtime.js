@@ -146,7 +146,8 @@ function localGameSetup(){var w=prompt("White player name:",chessLocalNames.w)||
 function localGameRestart(){if(!confirm("Start a new local match?"))return;chessGame=new Chess();chessGameId++;chessSelected=null;selectedSquare=null;chessResult=null;chessRated=false;render();}
 function localGameExit(){chessLocalMode=false;chessGameId++;chessGame=new Chess();chessSelected=null;chessResult=null;go("play");}
 function startLocalGame(){if(!chessEnsureGame())return;chessLocalMode=true;chessLocalNames={w:"Player 1",b:"Player 2"};chessGame=new Chess();chessGameId++;chessSelected=null;selectedSquare=null;chessResult=null;chessPaused=false;chessRated=false;go("game");}
-\nfunction startGame(t) {
+
+function startGame(t) {
   chessLocalMode=false;
   selectedTime=t||selectedTime;
   if(!chessEnsureGame()){toast("Chess rules library failed to load.");return}
