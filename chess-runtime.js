@@ -165,7 +165,7 @@ function tapSquare(square) {
       chessPlay(chessSelected,square);return;
     }
   }
-  if(piece&&piece.color===chessPlayerColor){chessSelected=square;selectedSquare=square;render();return}
+  if(piece&&piece.color===(chessLocalMode?chessGame.turn():chessPlayerColor)){chessSelected=square;selectedSquare=square;render();return}
   chessSelected=null;selectedSquare=null;render();
 }
 function chessShowPromotion(from,to) {
