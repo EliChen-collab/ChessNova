@@ -62,11 +62,11 @@ function validatePayload(value: unknown): Record<string, unknown> {
   if (Object.keys(input).some((key) => !allowed.has(key))) throw new Error("Unsupported player-data field.");
   const payload: Record<string, unknown> = {};
   if (input.rapid_rating !== undefined) {
-    if (!Number.isInteger(input.rapid_rating) || Number(input.rapid_rating) < 100 || Number(input.rapid_rating) > 4000) throw new Error("Invalid rating.");
+    if (typeof input.rapid_rating !== "number" || !Number.isInteger(input.rapid_rating) || input.rapid_rating < 100 || input.rapid_rating > 4000) throw new Error("Invalid rating.");
     payload.rapid_rating = input.rapid_rating;
   }
   if (input.rating_deviation !== undefined) {
-    if (!Number.isInteger(input.rating_deviation) || Number(input.rating_deviation) < 45 || Number(input.rating_deviation) > 350) throw new Error("Invalid rating deviation.");
+    if (typeof input.rating_deviation !== "number" || !Number.isInteger(input.rating_deviation) || input.rating_deviation < 45 || input.rating_deviation > 350) throw new Error("Invalid rating deviation.");
     payload.rating_deviation = input.rating_deviation;
   }
   if (input.board_skin !== undefined) {
