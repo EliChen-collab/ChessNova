@@ -131,7 +131,7 @@ function chessPlay(from,to,promotion) {
     if(chessGame.game_over()){chessFinish();return}
     chessBotThinking=true;render();
     var id=chessGameId;
-    window.setTimeout(function(){if(id===chessGameId&&!chessPaused&&!chessGame.game_over())chessBotMove()},120);
+    window.setTimeout(function(){if(id===chessGameId&&!chessPaused&&!chessGame.game_over())chessBotMove()},1350);
   } catch(e){toast("Illegal move — try another square.")}
 }
 function chessPieceValue(type){return ({p:100,n:320,b:335,r:500,q:900,k:20000})[type]||0}
@@ -213,7 +213,7 @@ function chessUndo() {
   if(chessGame.history().length){chessGame.undo();if(chessGame.turn()===chessPlayerColor&&chessGame.history().length)chessGame.undo()}
   chessResult=null;chessRated=false;chessSelected=null;selectedSquare=null;render();
 }
-function chessTogglePause(){chessPaused=!chessPaused;render();if(!chessPaused&&chessGame&&!chessGame.game_over()&&chessGame.turn()!==chessPlayerColor&&!chessBotThinking){chessBotThinking=true;render();var id=chessGameId;window.setTimeout(function(){if(id===chessGameId)chessBotMove()},100)}}
+function chessTogglePause(){chessPaused=!chessPaused;render();if(!chessPaused&&chessGame&&!chessGame.game_over()&&chessGame.turn()!==chessPlayerColor&&!chessBotThinking){chessBotThinking=true;render();var id=chessGameId;window.setTimeout(function(){if(id===chessGameId)chessBotMove()},900)}}
 function chessOfferDraw(){if(!chessGame||chessIsTerminal())return;var score=chessEvaluate(chessGame);if(Math.abs(score)<=110){chessResult="Draw agreed."+chessApplyRating(.5);render()}else toast("The bot declines the draw offer.")}
 function chessResign(){if(!chessGame||chessIsTerminal())return;chessResult="You resigned — "+bots[(selectedBot===null?8:selectedBot)][0]+" wins."+chessApplyRating(0);chessBotThinking=false;render()}
 function chessCopyPGN(){if(!chessGame)return;var p=chessGame.pgn();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(p).then(function(){toast("PGN copied.")}).catch(function(){toast("Could not copy PGN.")});else toast("Clipboard is unavailable in this browser.")}
