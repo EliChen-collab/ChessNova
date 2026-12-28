@@ -44,6 +44,7 @@ function chessRecordGame(result,oldRating){
 var chessLastMove = null;
 var chessGameId = 0;
 var chessLocalMode=false;
+var chessLocalAutoRotate=true;
 var chessLocalNames={w:'Player 1',b:'Player 2'};
 
 function chessEnsureGame() {
@@ -75,7 +76,7 @@ function chessStatusText() {
 function chessBoardMarkup() {
   if (!chessEnsureGame()) return '<div class="card">The chess rules library could not load. Check your internet connection and reload.</div>';
   var board=chessGame.board(), legal=chessSelected?chessLegalFor(chessSelected):[], targets=legal.map(m=>m.to);
-  var hist=chessGame.history({verbose:true}), last=hist.length?hist[hist.length-1]:null, flipped=chessLocalMode&&chessGame.turn()==="b", out='<div class="board chess-live-board'+(flipped?' local-board-flipped':'')+'" id="main-board" style="transition:none">';
+  var hist=chessGame.history({verbose:true}), last=hist.length?hist[hist.length-1]:null, flipped=chessLocalMode&&chessLocalAutoRotate&&chessGame.turn()==="b", out='<div class="board chess-live-board'+(flipped?' local-board-flipped':'')+'" id="main-board" style="transition:none">';
   for(var r=0;r<8;r++) for(var c=0;c<8;c++) {
     var br=flipped?7-r:r, bc=flipped?7-c:c;
     var sq=chessSquareName(br,bc), piece=board[br][bc], lightSquare=(br+bc)%2===0;
@@ -85,7 +86,6 @@ function chessBoardMarkup() {
     if(targets.indexOf(sq)>=0)cls+=" legal"+(piece?" occupied":"");
     if(piece&&piece.type==="k"&&piece.color===chessGame.turn()&&chessGame.in_check())cls+=" check";
     var visual=chessPieceHTML(piece);
-    if(flipped&&piece)visual=visual.replace(/<svg\b/, '<svg style="transform:rotate(180deg);transform-origin:50% 50%;"');
     out+='<div class="'+cls+'" data-square="'+sq+'" onclick="tapSquare(\''+sq+'\')">'+visual+((!flipped&&c===0)||(flipped&&c===7)?'<span class="chess-rank">'+(8-br)+'</span>':'')+((!flipped&&r===7)||(flipped&&r===0)?'<span class="chess-file">'+ "abcdefgh"[bc] +'</span>':'')+'</div>';
   }
   return out+'</div>';
@@ -142,9 +142,10 @@ function localGamePage(){
  '<div class="player-line" style="margin-top:12px"><div class="player-meta"><div class="avatar">'+(turn==="w"?"🤍":"🖤")+'</div><div><strong>'+accountEscapeHTML(bottom)+'</strong><small>Your turn · '+(turn==="w"?"White":"Black")+'</small></div></div></div></div>'+
  '<div class="game-panel"><div class="card moves-card"><div class="card-title"><h3>Move history</h3><span class="muted">'+hist.length+' plies</span></div><div class="move-list">'+chessMoveList()+'</div></div>'+
  '<div class="card"><div class="card-title"><h3>Captured pieces</h3></div><div class="muted">White captured</div><div class="captured">'+chessCaptured("w")+'</div><div class="muted">Black captured</div><div class="captured">'+chessCaptured("b")+'</div></div>'+
- '<div class="card"><div class="card-title"><h3>Local game controls</h3></div><button class="btn ghost small" onclick="chessUndo()">↶ Undo</button> <button class="btn ghost small" onclick="localGameRestart()">↻ New game</button> <button class="btn ghost small" onclick="localGameSetup()">✎ Names</button> <button class="btn ghost small" onclick="chessCopyPGN()">Copy PGN</button><p><button class="btn ghost small" onclick="localGameExit()">Exit local game</button></p></div>'+
+ '<div class="card"><div class="card-title"><h3>Local game controls</h3></div><button class="btn ghost small" onclick="chessUndo()">↶ Undo</button> <button class="btn ghost small" onclick="localGameRestart()">↻ New game</button> <button class="btn ghost small" onclick="localGameSetup()">✎ Names</button> <button class="btn ghost small" onclick="localGameToggleRotate()">↻ Auto rotate: "+(chessLocalAutoRotate?"On":"Off")+"</button> <button class="btn ghost small" onclick="chessCopyPGN()">Copy PGN</button><p><button class="btn ghost small" onclick="localGameExit()">Exit local game</button></p></div>'+
  (chessIsTerminal()?'<div class="card"><strong>'+status+'</strong></div>':'')+'</div></div>';
 }
+function localGameToggleRotate(){chessLocalAutoRotate=!chessLocalAutoRotate;chessSelected=null;render();}
 function localGameSetup(){var w=prompt("White player name:",chessLocalNames.w)||chessLocalNames.w;var b=prompt("Black player name:",chessLocalNames.b)||chessLocalNames.b;chessLocalNames={w:w.slice(0,24),b:b.slice(0,24)};render();}
 function localGameRestart(){if(!confirm("Start a new local match?"))return;chessGame=new Chess();chessGameId++;chessSelected=null;selectedSquare=null;chessResult=null;chessRated=false;render();}
 function localGameExit(){chessLocalMode=false;chessGameId++;chessGame=new Chess();chessSelected=null;chessResult=null;go("play");}
