@@ -2,7 +2,7 @@
 -- Run this in Supabase Dashboard -> SQL Editor.
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  username text not null check (char_length(username) between 2 and 24),
+  username text not null check (char_length(username) between 1 and 24),
   rapid_rating integer not null default 1200 check (rapid_rating between 100 and 4000),
   rating_deviation integer not null default 350 check (rating_deviation between 45 and 350),
   board_skin text not null default 'Strawberry Cat',
@@ -13,6 +13,7 @@ create table if not exists public.profiles (
 
 alter table public.profiles add column if not exists board_skin text not null default 'Strawberry Cat';
 alter table public.profiles add column if not exists piece_skin text not null default 'Cat Café Cats';
+
 alter table public.profiles enable row level security;
 
 drop policy if exists "Players can read their own profile" on public.profiles;
