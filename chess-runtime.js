@@ -75,15 +75,18 @@ function chessStatusText() {
 function chessBoardMarkup() {
   if (!chessEnsureGame()) return '<div class="card">The chess rules library could not load. Check your internet connection and reload.</div>';
   var board=chessGame.board(), legal=chessSelected?chessLegalFor(chessSelected):[], targets=legal.map(m=>m.to);
-  var hist=chessGame.history({verbose:true}), last=hist.length?hist[hist.length-1]:null, flipped=chessLocalMode&&chessGame.turn()==="b", out='<div class="board chess-live-board'+(flipped?' local-board-flipped':'')+'" id="main-board" style="transition:transform .42s cubic-bezier(.2,.75,.25,1)">';
+  var hist=chessGame.history({verbose:true}), last=hist.length?hist[hist.length-1]:null, flipped=chessLocalMode&&chessGame.turn()==="b", out='<div class="board chess-live-board'+(flipped?' local-board-flipped':'')+'" id="main-board" style="transition:none">';
   for(var r=0;r<8;r++) for(var c=0;c<8;c++) {
-    var sq=chessSquareName(r,c), piece=board[r][c], lightSquare=(r+c)%2===0;
+    var br=flipped?7-r:r, bc=flipped?7-c:c;
+    var sq=chessSquareName(br,bc), piece=board[br][bc], lightSquare=(br+bc)%2===0;
     var cls="sq "+(lightSquare?"light":"dark");
     if(last&&(last.from===sq||last.to===sq))cls+=" last";
     if(chessSelected===sq)cls+=" selected";
     if(targets.indexOf(sq)>=0)cls+=" legal"+(piece?" occupied":"");
     if(piece&&piece.type==="k"&&piece.color===chessGame.turn()&&chessGame.in_check())cls+=" check";
-    out+='<div class="'+cls+'" data-square="'+sq+'" onclick="tapSquare(\''+sq+'\')">'+chessPieceHTML(piece)+(c===0?'<span class="chess-rank">'+(8-r)+'</span>':'')+(r===7?'<span class="chess-file">'+ "abcdefgh"[c] +'</span>':'')+'</div>';
+    var visual=chessPieceHTML(piece);
+    if(flipped&&piece)visual='<span class="local-piece-facing">'+visual+'</span>';
+    out+='<div class="'+cls+'" data-square="'+sq+'" onclick="tapSquare(\\''+sq+'\\')">'+visual+((!flipped&&c===0)||(flipped&&c===7)?'<span class="chess-rank">'+(8-br)+'</span>':'')+((!flipped&&r===7)||(flipped&&r===0)?'<span class="chess-file">'+ "abcdefgh"[bc] +'</span>':'')+'</div>';
   }
   return out+'</div>';
 }
