@@ -85,7 +85,6 @@ function chessBoardMarkup() {
     if(targets.indexOf(sq)>=0)cls+=" legal"+(piece?" occupied":"");
     if(piece&&piece.type==="k"&&piece.color===chessGame.turn()&&chessGame.in_check())cls+=" check";
     var visual=chessPieceHTML(piece);
-    if(flipped&&piece)visual='<span class="local-piece-facing">'+visual+'</span>';
     out+='<div class="'+cls+'" data-square="'+sq+'" onclick="tapSquare(\''+sq+'\')">'+visual+((!flipped&&c===0)||(flipped&&c===7)?'<span class="chess-rank">'+(8-br)+'</span>':'')+((!flipped&&r===7)||(flipped&&r===0)?'<span class="chess-file">'+ "abcdefgh"[bc] +'</span>':'')+'</div>';
   }
   return out+'</div>';
