@@ -384,6 +384,7 @@ function render(){document.documentElement.setAttribute('data-cat-skin',boardSki
 $('#nav').addEventListener('click',e=>{let b=e.target.closest('[data-page]');if(b)go(b.dataset.page)});document.addEventListener('click',e=>{let a=e.target.closest('[data-page]');if(a&&!a.closest('#nav')){e.preventDefault();go(a.dataset.page)}});
 
 let chessNovaClient=null, chessNovaUser=null, chessNovaProfile=null;
+function accountSafeUsername(value){let s=String(value||'').trim().replace(/\s+/g,' ').slice(0,24);return s||'CatPlayer';}
 function accountReady(){return !!(window.supabase&&window.CHESSNOVA_SUPABASE_URL&&window.CHESSNOVA_SUPABASE_ANON_KEY&&window.CHESSNOVA_SUPABASE_URL.startsWith('https://')&&window.CHESSNOVA_SUPABASE_ANON_KEY!=='YOUR_SUPABASE_ANON_KEY');}
 function accountInit(){
  if(!accountReady()){accountPaint();return;}
@@ -396,7 +397,7 @@ async function accountLoadProfile(){
  let r=await chessNovaClient.from('profiles').select('*').eq('id',chessNovaUser.id).maybeSingle();
  if(r.error){console.warn('Profile load:',r.error.message);return;}
  if(r.data){chessNovaProfile=r.data;if(r.data.board_skin)boardSkin=r.data.board_skin;if(r.data.piece_skin)pieceSkin=r.data.piece_skin;if(Number.isFinite(Number(r.data.rapid_rating))){chessPlayerRating=Number(r.data.rapid_rating);localStorage.setItem('chessnova-rating',String(chessPlayerRating));}if(Number.isFinite(Number(r.data.rating_deviation))){chessPlayerRD=Number(r.data.rating_deviation);localStorage.setItem('chessnova-rd',String(chessPlayerRD));}}
- else {let username=(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||('CatPlayer'+chessNovaUser.id.slice(0,5));let ins=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,rapid_rating:chessPlayerRating,rating_deviation:chessPlayerRD},{onConflict:'id'}).select().maybeSingle();if(!ins.error)chessNovaProfile=ins.data;}
+ else {let username=accountSafeUsername((chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||('CatPlayer'+chessNovaUser.id.slice(0,5)));let ins=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,rapid_rating:chessPlayerRating,rating_deviation:chessPlayerRD},{onConflict:'id'}).select().maybeSingle();if(!ins.error)chessNovaProfile=ins.data;}
  if(typeof render==='function')render();
 }
 function accountDisplayName(){return chessNovaUser?(chessNovaProfile&&chessNovaProfile.username||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]):'Guest player';}
@@ -421,7 +422,7 @@ async function accountSubmit(mode){
  let email=document.getElementById('account-email').value.trim(),password=document.getElementById('account-password').value,username=(document.getElementById('account-username')?document.getElementById('account-username').value:'').trim();
  let msg=document.getElementById('account-message');if(!email||!password){msg.textContent='Enter your email and password.';return;}if(password.length<8){msg.textContent='Use a password with at least 8 characters.';return;}
  msg.textContent='Please wait…';
- let r=mode==='signup'?await chessNovaClient.auth.signUp({email,password,options:{data:{username:username||email.split('@')[0]}}}):await chessNovaClient.auth.signInWithPassword({email,password});
+ let r=mode==='signup'?await chessNovaClient.auth.signUp({email,password,options:{data:{username:accountSafeUsername(username||email.split('@')[0])}}}):await chessNovaClient.auth.signInWithPassword({email,password});
  if(r.error){msg.textContent=r.error.message;return;}
  if(mode==='signup'&&!r.data.session){msg.textContent='Check your email to confirm your account, then log in.';return;}
  chessNovaUser=r.data.user||null;if(chessNovaUser)await accountLoadProfile();accountPaint();accountOpen();toast(mode==='signup'?'Account created. Welcome!':'Welcome back!');
@@ -429,7 +430,7 @@ async function accountSubmit(mode){
 async function accountSignOut(){if(chessNovaClient)await chessNovaClient.auth.signOut();chessNovaUser=null;chessNovaProfile=null;accountPaint();accountClose();toast('You are signed out.');}
 async function accountSaveRating(){
  if(!chessNovaClient||!chessNovaUser)return;
- let username=(chessNovaProfile&&chessNovaProfile.username)||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0];
+ let username=accountSafeUsername((chessNovaProfile&&chessNovaProfile.username)||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]);
  let r=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,rapid_rating:chessPlayerRating,rating_deviation:chessPlayerRD,board_skin:boardSkin,piece_skin:pieceSkin,updated_at:new Date().toISOString()},{onConflict:'id'});
  if(r.error)console.warn('Could not sync rating:',r.error.message);
 }
