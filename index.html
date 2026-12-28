@@ -230,7 +230,9 @@ body{background:radial-gradient(ellipse at 82% -15%,#f3c9c655,transparent 38%),r
 .account-setup code{font-size:10px;color:var(--accent2)}
 .account-signed .btn{margin-top:12px}
 
-</style>
+.account-link{border:0;background:transparent;color:var(--accent2);font-size:11px;font-weight:700;padding:12px 0 0;text-decoration:underline;cursor:pointer}
+.account-modal .field input{width:100%}
+\n</style>
 <style>
 
 /* Playable chess board */
@@ -383,58 +385,137 @@ function settings(){return pageHead('PREFERENCES','Your space, your rules.','Tun
 function render(){document.documentElement.setAttribute('data-cat-skin',boardSkin);document.documentElement.setAttribute('data-cat-pieces',pieceSkin);let v=$('#view');let fn={home,play,bots:botsPage,bot:botProfile,game:gamePage,customize,puzzles,learn,leaderboards,profile,stats,settings};v.innerHTML=(fn[current]||home)();$$('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===current||(current==='bot'&&b.dataset.page==='bots')||(current==='game'&&b.dataset.page==='play')));if(current==='customize'){let i=skins.findIndex(s=>s[0]===boardSkin);if(i>=0){document.documentElement.style.setProperty('--sq-light',skins[i][1]);document.documentElement.style.setProperty('--sq-dark',skins[i][2])}}}
 $('#nav').addEventListener('click',e=>{let b=e.target.closest('[data-page]');if(b)go(b.dataset.page)});document.addEventListener('click',e=>{let a=e.target.closest('[data-page]');if(a&&!a.closest('#nav')){e.preventDefault();go(a.dataset.page)}});
 
-let chessNovaClient=null, chessNovaUser=null, chessNovaProfile=null;
-function accountSafeUsername(value){let s=String(value||'').trim().replace(/\s+/g,' ').slice(0,24);return s||'CatPlayer';}
-function accountReady(){return !!(window.supabase&&window.CHESSNOVA_SUPABASE_URL&&window.CHESSNOVA_SUPABASE_ANON_KEY&&window.CHESSNOVA_SUPABASE_URL.startsWith('https://')&&window.CHESSNOVA_SUPABASE_ANON_KEY!=='YOUR_SUPABASE_ANON_KEY');}
+let chessNovaClient=null, chessNovaUser=null, chessNovaProfile=null, accountRecoveryMode=false;
+function accountSafeUsername(value){
+ let s=String(value||'').trim().replace(/[^A-Za-z0-9 _.-]/g,'').replace(/\s+/g,' ').slice(0,24);
+ return s||'CatPlayer';
+}
+function accountEscapeHTML(value){
+ return String(value||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});
+}
+function accountReady(){
+ return !!(window.supabase&&window.CHESSNOVA_SUPABASE_URL&&window.CHESSNOVA_SUPABASE_ANON_KEY&&window.CHESSNOVA_SUPABASE_URL.startsWith('https://')&&window.CHESSNOVA_SUPABASE_ANON_KEY!=='YOUR_SUPABASE_ANON_KEY');
+}
+function accountRedirectURL(){return window.location.origin+window.location.pathname;}
 function accountInit(){
  if(!accountReady()){accountPaint();return;}
- try{chessNovaClient=window.supabase.createClient(window.CHESSNOVA_SUPABASE_URL,window.CHESSNOVA_SUPABASE_ANON_KEY);}catch(e){console.error('Supabase setup error',e);accountPaint();return;}
- chessNovaClient.auth.getSession().then(async function(r){chessNovaUser=r.data&&r.data.session?r.data.session.user:null;if(chessNovaUser)await accountLoadProfile();accountPaint();});
- chessNovaClient.auth.onAuthStateChange(function(_event,session){chessNovaUser=session?session.user:null;setTimeout(async function(){if(chessNovaUser)await accountLoadProfile();accountPaint();},0);});
+ try{chessNovaClient=window.supabase.createClient(window.CHESSNOVA_SUPABASE_URL,window.CHESSNOVA_SUPABASE_ANON_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});}
+ catch(e){console.error('ChessNova auth initialization failed.');accountPaint();return;}
+ chessNovaClient.auth.getSession().then(async function(r){
+  chessNovaUser=r.data&&r.data.session?r.data.session.user:null;
+  if(chessNovaUser&&chessNovaUser.email_confirmed_at)await accountLoadProfile();
+  accountPaint();
+ }).catch(function(){accountPaint()});
+ chessNovaClient.auth.onAuthStateChange(function(event,session){
+  if(event==='PASSWORD_RECOVERY'){accountRecoveryMode=true;setTimeout(accountOpen,0);}
+  chessNovaUser=session?session.user:null;
+  setTimeout(async function(){
+   if(chessNovaUser&&chessNovaUser.email_confirmed_at)await accountLoadProfile();
+   accountPaint();
+  },0);
+ });
 }
 async function accountLoadProfile(){
- if(!chessNovaClient||!chessNovaUser)return;
- let r=await chessNovaClient.from('profiles').select('*').eq('id',chessNovaUser.id).maybeSingle();
- if(r.error){console.warn('Profile load:',r.error.message);return;}
- if(r.data){chessNovaProfile=r.data;if(r.data.board_skin)boardSkin=r.data.board_skin;if(r.data.piece_skin)pieceSkin=r.data.piece_skin;if(Number.isFinite(Number(r.data.rapid_rating))){chessPlayerRating=Number(r.data.rapid_rating);localStorage.setItem('chessnova-rating',String(chessPlayerRating));}if(Number.isFinite(Number(r.data.rating_deviation))){chessPlayerRD=Number(r.data.rating_deviation);localStorage.setItem('chessnova-rd',String(chessPlayerRD));}}
- else {let username=accountSafeUsername((chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||('CatPlayer'+chessNovaUser.id.slice(0,5)));let ins=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,rapid_rating:chessPlayerRating,rating_deviation:chessPlayerRD},{onConflict:'id'}).select().maybeSingle();if(!ins.error)chessNovaProfile=ins.data;}
+ if(!chessNovaClient||!chessNovaUser||!chessNovaUser.email_confirmed_at)return;
+ let r=await chessNovaClient.from('profiles').select('username').eq('id',chessNovaUser.id).maybeSingle();
+ if(r.error){console.warn('ChessNova profile could not be loaded:',r.error.message);return;}
+ if(r.data)chessNovaProfile=r.data;
+ else{
+  let username=accountSafeUsername((chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||('CatPlayer'+chessNovaUser.id.slice(0,5)));
+  let ins=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username},{onConflict:'id'}).select('username').maybeSingle();
+  if(!ins.error)chessNovaProfile=ins.data;
+ }
+ let privateResult=await chessNovaClient.functions.invoke('chessnova-private-data',{body:{action:'load'}});
+ if(!privateResult.error&&privateResult.data&&privateResult.data.payload){
+  let d=privateResult.data.payload;
+  if(Number.isFinite(Number(d.rapid_rating))){chessPlayerRating=Number(d.rapid_rating);localStorage.setItem('chessnova-rating',String(chessPlayerRating));}
+  if(Number.isFinite(Number(d.rating_deviation))){chessPlayerRD=Number(d.rating_deviation);localStorage.setItem('chessnova-rd',String(chessPlayerRD));}
+  if(typeof d.board_skin==='string'&&skins.some(x=>x[0]===d.board_skin))boardSkin=d.board_skin;
+  if(typeof d.piece_skin==='string'&&pieceSkins.indexOf(d.piece_skin)>=0)pieceSkin=d.piece_skin;
+ }else if(!privateResult.error&&privateResult.data&&privateResult.data.payload===null){await accountSaveRating();}
+ else if(privateResult.error&&privateResult.error.context&&privateResult.error.context.status!==404){
+  console.warn('Private profile sync is not ready:',privateResult.error.message);
+ }
  if(typeof render==='function')render();
+ accountPaint();
 }
-function accountDisplayName(){return chessNovaUser?(chessNovaProfile&&chessNovaProfile.username||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]):'Guest player';}
+function accountDisplayName(){
+ return chessNovaUser?accountSafeUsername((chessNovaProfile&&chessNovaProfile.username)||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]):'Guest player';
+}
 function accountPaint(){
- let name=chessNovaUser?(chessNovaProfile&&chessNovaProfile.username||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]):'Guest player';
- let sub=chessNovaUser?('Member · '+chessPlayerRating+' rating'):'Sign in to sync progress';
+ let name=accountDisplayName(),sub=chessNovaUser?('Verified member · '+chessPlayerRating+' rating'):'Sign in to sync progress';
  let a=document.getElementById('account-name'),b=document.getElementById('account-subtitle'),av=document.getElementById('account-avatar');
  if(a)a.textContent=name;if(b)b.textContent=sub;if(av)av.textContent=chessNovaUser?'😺':'🐱';
  let top=document.getElementById('top-account-avatar');if(top)top.textContent=chessNovaUser?'😺':'🐱';
 }
+function accountMessage(value){
+ let el=document.getElementById('account-message');if(el)el.textContent=value;
+}
 function accountOpen(){
- let configured=accountReady();
- let body=configured?
- '<div class="field"><label>Email</label><input id="account-email" type="email" autocomplete="email" placeholder="you@example.com"></div><div class="field" style="margin-top:12px"><label>Password</label><input id="account-password" type="password" autocomplete="current-password" placeholder="At least 8 characters"></div><div class="field" style="margin-top:12px"><label>Display name (for sign-up)</label><input id="account-username" maxlength="24" placeholder="Your chess name"></div><p id="account-message" class="muted" style="min-height:18px"></p><div class="account-actions"><button class="btn primary" onclick="accountSubmit(\'login\')">Log in</button><button class="btn ghost" onclick="accountSubmit(\'signup\')">Create account</button></div>':
- '<div class="account-setup"><div style="font-size:38px">🐾</div><strong>Connect your ChessNova account</strong><p>Supabase is the secure account provider for this GitHub Pages site. Add your project URL and public anon key in <code>supabase-config.js</code>, then run the SQL in <code>supabase-schema.sql</code>.</p><p class="muted">No password is stored in this website. Never put a Supabase service-role key here.</p></div>';
- if(chessNovaUser)body='<div class="account-signed"><div style="font-size:42px">😺</div><strong>'+(chessNovaProfile&&chessNovaProfile.username||chessNovaUser.email)+'</strong><p>'+chessNovaUser.email+'</p><p class="muted">Your rating and profile can sync across devices when connected.</p><button class="btn ghost" onclick="accountSignOut()">Log out</button></div>';
- document.getElementById('modal-root').innerHTML='<div class="modal-back" onclick="if(event.target===this)accountClose()"><div class="modal account-modal"><button class="account-close" onclick="accountClose()">×</button><div class="eyebrow">CHESSNOVA ACCOUNT</div><h2>'+(chessNovaUser?'Your account':'Welcome to the café')+'</h2><p>'+(chessNovaUser?'Manage your player identity.':'Save your rating and progress across devices.')+'</p>'+body+'</div></div>';
+ let body='';
+ if(!accountReady()){
+  body='<div class="account-setup"><div style="font-size:38px">🐾</div><strong>Account service is not configured yet</strong><p>ChessNova uses Supabase Auth and a private server-side encryption function. The website source contains no passwords or secret keys.</p><p class="muted">Set the public project URL and publishable key in <code>supabase-config.js</code>, then follow the secure deployment steps in README.md.</p></div>';
+ }else if(accountRecoveryMode){
+  body='<div class="field"><label>New password</label><input id="account-new-password" type="password" autocomplete="new-password" placeholder="At least 12 characters"></div><div class="field" style="margin-top:12px"><label>Confirm new password</label><input id="account-confirm-password" type="password" autocomplete="new-password" placeholder="Repeat your password"></div><p id="account-message" class="muted" style="min-height:18px"></p><button class="btn primary" onclick="accountCompletePasswordReset()">Update password</button>';
+ }else if(chessNovaUser&&chessNovaUser.email_confirmed_at){
+  body='<div class="account-signed"><div style="font-size:42px">😺</div><strong>'+accountEscapeHTML(accountDisplayName())+'</strong><p>'+accountEscapeHTML(chessNovaUser.email)+'</p><p class="muted">Email verified · Your rating and preferences sync through encrypted storage.</p><button class="btn ghost" onclick="accountSignOut()">Log out</button></div>';
+ }else{
+  body='<div class="field"><label>Email address</label><input id="account-email" type="email" autocomplete="email" placeholder="you@example.com"></div><div class="field" style="margin-top:12px"><label>Password</label><input id="account-password" type="password" autocomplete="current-password" placeholder="At least 12 characters"></div><div class="field" style="margin-top:12px"><label>ChessNova username (for registration)</label><input id="account-username" maxlength="24" autocomplete="nickname" placeholder="Your chess name"></div><p id="account-message" class="muted" style="min-height:18px"></p><div class="account-actions"><button class="btn primary" onclick="accountSubmit(\'login\')">Log in</button><button class="btn ghost" onclick="accountSubmit(\'signup\')">Create account</button></div><button class="account-link" onclick="accountForgotPassword()">Forgot password?</button>';
+ }
+ document.getElementById('modal-root').innerHTML='<div class="modal-back" onclick="if(event.target===this)accountClose()"><div class="modal account-modal"><button class="account-close" onclick="accountClose()">×</button><div class="eyebrow">CHESSNOVA ACCOUNT</div><h2>'+(accountRecoveryMode?'Choose a new password':chessNovaUser?'Your account':'Welcome to the café')+'</h2><p>'+(accountRecoveryMode?'Set a new password for your account.':chessNovaUser?'Your verified player identity.':'Register with your email, verify it, and sign in securely.')+'</p>'+body+'</div></div>';
 }
 function accountClose(){document.getElementById('modal-root').innerHTML='';}
 async function accountSubmit(mode){
  if(!chessNovaClient){accountOpen();return;}
- let email=document.getElementById('account-email').value.trim(),password=document.getElementById('account-password').value,username=(document.getElementById('account-username')?document.getElementById('account-username').value:'').trim();
- let msg=document.getElementById('account-message');if(!email||!password){msg.textContent='Enter your email and password.';return;}if(password.length<8){msg.textContent='Use a password with at least 8 characters.';return;}
- msg.textContent='Please wait…';
- let r=mode==='signup'?await chessNovaClient.auth.signUp({email,password,options:{data:{username:accountSafeUsername(username||email.split('@')[0])}}}):await chessNovaClient.auth.signInWithPassword({email,password});
- if(r.error){msg.textContent=r.error.message;return;}
- if(mode==='signup'&&!r.data.session){msg.textContent='Check your email to confirm your account, then log in.';return;}
- chessNovaUser=r.data.user||null;if(chessNovaUser)await accountLoadProfile();accountPaint();accountOpen();toast(mode==='signup'?'Account created. Welcome!':'Welcome back!');
+ let email=document.getElementById('account-email').value.trim().toLowerCase();
+ let password=document.getElementById('account-password').value;
+ let username=(document.getElementById('account-username')?document.getElementById('account-username').value:'').trim();
+ if(!email||!password){accountMessage('Enter your email address and password.');return;}
+ if(password.length<12){accountMessage('Use a password with at least 12 characters.');return;}
+ accountMessage('Please wait…');
+ let r=mode==='signup'
+  ?await chessNovaClient.auth.signUp({email,password,options:{data:{username:accountSafeUsername(username||email.split('@')[0])},emailRedirectTo:accountRedirectURL()}})
+  :await chessNovaClient.auth.signInWithPassword({email,password});
+ if(r.error){accountMessage(r.error.message);return;}
+ if(mode==='signup'&&!r.data.session){accountMessage('Verification email sent. Open the link in your inbox to verify your email, then return here to log in.');return;}
+ chessNovaUser=r.data.user||null;
+ if(!chessNovaUser||!chessNovaUser.email_confirmed_at){
+  await chessNovaClient.auth.signOut();
+  chessNovaUser=null;accountMessage('Please verify your email using the link we sent before logging in.');accountPaint();return;
+ }
+ await accountLoadProfile();accountPaint();accountOpen();toast(mode==='signup'?'Email verified. Welcome to ChessNova!':'Welcome back!');
 }
-async function accountSignOut(){if(chessNovaClient)await chessNovaClient.auth.signOut();chessNovaUser=null;chessNovaProfile=null;accountPaint();accountClose();toast('You are signed out.');}
+async function accountForgotPassword(){
+ if(!chessNovaClient)return;
+ let email=document.getElementById('account-email').value.trim().toLowerCase();
+ if(!email){accountMessage('Enter your email address first.');return;}
+ accountMessage('Sending password reset email…');
+ let r=await chessNovaClient.auth.resetPasswordForEmail(email,{redirectTo:accountRedirectURL()});
+ accountMessage(r.error?r.error.message:'If an account exists for that address, a password reset email has been sent.');
+}
+async function accountCompletePasswordReset(){
+ let p=document.getElementById('account-new-password').value,c=document.getElementById('account-confirm-password').value;
+ if(p.length<12){accountMessage('Use a password with at least 12 characters.');return;}
+ if(p!==c){accountMessage('The passwords do not match.');return;}
+ let r=await chessNovaClient.auth.updateUser({password:p});
+ if(r.error){accountMessage(r.error.message);return;}
+ accountRecoveryMode=false;accountMessage('Password updated successfully.');toast('Password updated.');
+ setTimeout(accountOpen,900);
+}
+async function accountSignOut(){
+ if(chessNovaClient)await chessNovaClient.auth.signOut();
+ chessNovaUser=null;chessNovaProfile=null;accountRecoveryMode=false;accountPaint();accountClose();toast('You are signed out.');
+}
 async function accountSaveRating(){
- if(!chessNovaClient||!chessNovaUser)return;
+ if(!chessNovaClient||!chessNovaUser||!chessNovaUser.email_confirmed_at)return;
  let username=accountSafeUsername((chessNovaProfile&&chessNovaProfile.username)||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]);
- let r=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,rapid_rating:chessPlayerRating,rating_deviation:chessPlayerRD,board_skin:boardSkin,piece_skin:pieceSkin,updated_at:new Date().toISOString()},{onConflict:'id'});
- if(r.error)console.warn('Could not sync rating:',r.error.message);
+ let profile=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,updated_at:new Date().toISOString()},{onConflict:'id'});
+ if(profile.error){console.warn('Profile sync failed:',profile.error.message);return;}
+ let saved=await chessNovaClient.functions.invoke('chessnova-private-data',{body:{action:'save',payload:{
+  rapid_rating:chessPlayerRating,rating_deviation:chessPlayerRD,board_skin:boardSkin,piece_skin:pieceSkin
+ }}});
+ if(saved.error)console.warn('Encrypted player-data sync failed:',saved.error.message);
 }
-
 accountInit();
 render();
 </script>
