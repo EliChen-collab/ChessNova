@@ -43,6 +43,8 @@ function chessRecordGame(result,oldRating){
 }
 var chessLastMove = null;
 var chessGameId = 0;
+var chessLocalMode=false;
+var chessLocalNames={w:'Player 1',b:'Player 2'};
 
 function chessEnsureGame() {
   if (typeof Chess === "undefined") return false;
@@ -73,7 +75,7 @@ function chessStatusText() {
 function chessBoardMarkup() {
   if (!chessEnsureGame()) return '<div class="card">The chess rules library could not load. Check your internet connection and reload.</div>';
   var board=chessGame.board(), legal=chessSelected?chessLegalFor(chessSelected):[], targets=legal.map(m=>m.to);
-  var hist=chessGame.history({verbose:true}), last=hist.length?hist[hist.length-1]:null, out='<div class="board chess-live-board" id="main-board">';
+  var hist=chessGame.history({verbose:true}), last=hist.length?hist[hist.length-1]:null, flipped=chessLocalMode&&chessGame.turn()==="b", out='<div class="board chess-live-board'+(flipped?' local-board-flipped':'')+'" id="main-board" style="transition:transform .42s cubic-bezier(.2,.75,.25,1)">';
   for(var r=0;r<8;r++) for(var c=0;c<8;c++) {
     var sq=chessSquareName(r,c), piece=board[r][c], lightSquare=(r+c)%2===0;
     var cls="sq "+(lightSquare?"light":"dark");
@@ -105,7 +107,7 @@ function chessEvaluation() {
   var score=chessEvaluate(chessGame);
   return (score>0?"+":"")+ (score/100).toFixed(1);
 }
-function gamePage() {
+function gamePage() {\n  if(chessLocalMode)return localGamePage();
   if(!chessEnsureGame()) return pageHead("CHESS ENGINE","Unable to load chess rules","Reload this page after checking your connection.")+'<div class="card">ChessNova needs the chess.js rules library to load before a game can start.</div>';
   var b=bots[(selectedBot===null?8:selectedBot)], hist=chessGame.history({verbose:true}), terminal=chessIsTerminal();
   var status=chessStatusText(), turn=chessGame.turn();
@@ -128,14 +130,29 @@ function gamePage() {
   (terminal?'<div class="card"><strong>'+status+'</strong><p class="muted" style="font-size:11px">Game complete. Start a new game to play again.</p></div>':'')+
   '</div></div>';
 }
-function startGame(t) {
+function localGamePage(){
+ var turn=chessGame.turn(),other=turn==="w"?"b":"w",hist=chessGame.history({verbose:true}),status=chessStatusText(),top=chessLocalNames[other],bottom=chessLocalNames[turn];
+ return pageHead("PASS & PLAY · LOCAL","Face-to-face chess","Two players share one device. The board rotates to face the player whose turn it is.",'<button class="btn ghost" onclick="localGameSetup()">✎ Player names</button>')+
+ '<div class="game-layout"><div class="board-wrap"><div class="player-line"><div class="player-meta"><div class="avatar">'+(other==="w"?"🤍":"🖤")+'</div><div><strong>'+accountEscapeHTML(top)+'</strong><small>Opponent · '+(other==="w"?"White":"Black")+'</small></div></div></div>'+
+ chessBoardMarkup()+'<div class="board-foot"><span>'+(chessIsTerminal()?status:"Pass the device to "+accountEscapeHTML(bottom))+'</span><span>'+boardSkin+' · '+(turn==="w"?"White":"Black")+' to move</span></div>'+
+ '<div class="player-line" style="margin-top:12px"><div class="player-meta"><div class="avatar">'+(turn==="w"?"🤍":"🖤")+'</div><div><strong>'+accountEscapeHTML(bottom)+'</strong><small>Your turn · '+(turn==="w"?"White":"Black")+'</small></div></div></div></div>'+
+ '<div class="game-panel"><div class="card moves-card"><div class="card-title"><h3>Move history</h3><span class="muted">'+hist.length+' plies</span></div><div class="move-list">'+chessMoveList()+'</div></div>'+
+ '<div class="card"><div class="card-title"><h3>Captured pieces</h3></div><div class="muted">White captured</div><div class="captured">'+chessCaptured("w")+'</div><div class="muted">Black captured</div><div class="captured">'+chessCaptured("b")+'</div></div>'+
+ '<div class="card"><div class="card-title"><h3>Local game controls</h3></div><button class="btn ghost small" onclick="chessUndo()">↶ Undo</button> <button class="btn ghost small" onclick="localGameRestart()">↻ New game</button> <button class="btn ghost small" onclick="localGameSetup()">✎ Names</button> <button class="btn ghost small" onclick="chessCopyPGN()">Copy PGN</button><p><button class="btn ghost small" onclick="localGameExit()">Exit local game</button></p></div>'+
+ (chessIsTerminal()?'<div class="card"><strong>'+status+'</strong></div>':'')+'</div></div>';
+}
+function localGameSetup(){var w=prompt("White player name:",chessLocalNames.w)||chessLocalNames.w;var b=prompt("Black player name:",chessLocalNames.b)||chessLocalNames.b;chessLocalNames={w:w.slice(0,24),b:b.slice(0,24)};render();}
+function localGameRestart(){if(!confirm("Start a new local match?"))return;chessGame=new Chess();chessGameId++;chessSelected=null;selectedSquare=null;chessResult=null;chessRated=false;render();}
+function localGameExit(){chessLocalMode=false;chessGameId++;chessGame=new Chess();chessSelected=null;chessResult=null;go("play");}
+function startLocalGame(){if(!chessEnsureGame())return;chessLocalMode=true;chessLocalNames={w:"Player 1",b:"Player 2"};chessGame=new Chess();chessGameId++;chessSelected=null;selectedSquare=null;chessResult=null;chessPaused=false;chessRated=false;go("game");}
+\nfunction startGame(t) {
   selectedTime=t||selectedTime;
   if(!chessEnsureGame()){toast("Chess rules library failed to load.");return}
   selectedSquare=null;chessSelected=null;chessBotThinking=false;chessPaused=false;chessResult=null;chessRated=false;
   chessGame=new Chess();chessGameId++;gameEnded=false;moveNo=1;go("game");
 }
 function tapSquare(square) {
-  if(!chessGame||chessIsTerminal()||chessBotThinking||chessPaused||chessGame.turn()!==chessPlayerColor)return;
+  if(!chessGame||chessIsTerminal()||chessBotThinking||chessPaused||(!chessLocalMode&&chessGame.turn()!==chessPlayerColor))return;
   var piece=chessGame.get(square);
   if(chessSelected) {
     var candidates=chessLegalFor(chessSelected).filter(function(m){return m.to===square});
@@ -246,7 +263,7 @@ function chessFinish() {
 }
 function chessUndo() {
   if(!chessGame||chessBotThinking)return;
-  if(chessGame.history().length){chessGame.undo();if(chessGame.turn()===chessPlayerColor&&chessGame.history().length)chessGame.undo()}
+  if(chessGame.history().length){chessGame.undo();if(!chessLocalMode&&chessGame.turn()===chessPlayerColor&&chessGame.history().length)chessGame.undo()}
   chessResult=null;chessRated=false;chessSelected=null;selectedSquare=null;render();
 }
 function chessTogglePause(){chessPaused=!chessPaused;render();if(!chessPaused&&chessGame&&!chessGame.game_over()&&chessGame.turn()!==chessPlayerColor&&!chessBotThinking){chessBotThinking=true;render();var id=chessGameId;window.setTimeout(function(){if(id===chessGameId)chessBotMove()},900)}}
