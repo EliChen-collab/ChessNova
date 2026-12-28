@@ -107,7 +107,8 @@ function chessEvaluation() {
   var score=chessEvaluate(chessGame);
   return (score>0?"+":"")+ (score/100).toFixed(1);
 }
-function gamePage() {\n  if(chessLocalMode)return localGamePage();
+function gamePage() {
+  if(chessLocalMode)return localGamePage();
   if(!chessEnsureGame()) return pageHead("CHESS ENGINE","Unable to load chess rules","Reload this page after checking your connection.")+'<div class="card">ChessNova needs the chess.js rules library to load before a game can start.</div>';
   var b=bots[(selectedBot===null?8:selectedBot)], hist=chessGame.history({verbose:true}), terminal=chessIsTerminal();
   var status=chessStatusText(), turn=chessGame.turn();
