@@ -7,7 +7,40 @@ var chessResult = null;
 var chessRated = false;
 var chessPlayerRating = Number(localStorage.getItem("chessnova-rating") || 1200);
 var chessPlayerRD = Number(localStorage.getItem("chessnova-rd") || 350);
+var chessStats = (function(){
+  try {
+    var saved=JSON.parse(localStorage.getItem("chessnova-stats")||"null");
+    if(saved&&Number.isInteger(saved.games_played)&&Array.isArray(saved.recent_games))return saved;
+  } catch(e) {}
+  return {games_played:0,wins:0,losses:0,draws:0,peak_rating:chessPlayerRating,recent_games:[]};
+})();
 var chessPlayerColor = "w";
+function chessStatsSaveLocal(){
+  localStorage.setItem("chessnova-stats",JSON.stringify(chessStats));
+}
+function chessStatsLoad(data){
+  if(!data||typeof data!=="object")return;
+  var fields=["games_played","wins","losses","draws","peak_rating"];
+  fields.forEach(function(k){if(Number.isInteger(data[k])&&data[k]>=0)chessStats[k]=data[k]});
+  if(Array.isArray(data.recent_games))chessStats.recent_games=data.recent_games.slice(0,20);
+  chessStatsSaveLocal();
+}
+function chessRecordGame(result,oldRating){
+  var key=result===1?"wins":result===0?"losses":"draws";
+  chessStats.games_played++;
+  chessStats[key]++;
+  chessStats.peak_rating=Math.max(chessStats.peak_rating||1200,chessPlayerRating);
+  var bot=bots[(selectedBot===null?8:selectedBot)];
+  chessStats.recent_games.unshift({
+    result:result===1?"win":result===0?"loss":"draw",
+    opponent:bot?bot[0]:"ChessNova Bot",
+    date:new Date().toISOString(),
+    rating:chessPlayerRating,
+    change:chessPlayerRating-oldRating
+  });
+  chessStats.recent_games=chessStats.recent_games.slice(0,20);
+  chessStatsSaveLocal();
+}
 var chessLastMove = null;
 var chessGameId = 0;
 
@@ -198,6 +231,7 @@ function chessApplyRating(result) {
   chessPlayerRD=Math.max(45,Math.round(newRD));
   localStorage.setItem("chessnova-rating",String(chessPlayerRating));
   localStorage.setItem("chessnova-rd",String(chessPlayerRD));
+  chessRecordGame(result,oldRating);
   if(typeof accountSaveRating==="function")accountSaveRating();
   if(typeof accountPaint==="function")accountPaint();
   var delta=chessPlayerRating-oldRating;
