@@ -440,7 +440,7 @@ function learnBoard(game,selected,interactive){
   var sq="abcdefgh"[c]+(8-r),p=board[r][c],cls="sq "+((r+c)%2===0?"light":"dark");
   if(selected===sq)cls+=" selected";
   if(legal.indexOf(sq)>=0)cls+=" legal"+(p?" occupied":"");
-  out+='<div class="'+cls+'" data-square="'+sq+'" '+(interactive?'onclick="learnTap(\\''+sq+'\\')"':'')+'>'+(p?chessPieceVisual(p.type,p.color==="w"?"white":"black"):'')+'</div>';
+  out+='<div class="'+cls+'" data-square="'+sq+'" '+(interactive?'onclick="learnTap(\''+sq+'\')"':'')+'>'+(p?chessPieceVisual(p.type,p.color==="w"?"white":"black"):'')+'</div>';
  }
  return out+'</div>';
 }
