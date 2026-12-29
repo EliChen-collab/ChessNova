@@ -390,7 +390,65 @@ function novaPlusPage(){return '<div class="card" style="background:linear-gradi
 function chooseSkin(i){if(!skins[i])return;boardSkin=skins[i][0];render();if(typeof accountSaveRating==='function')accountSaveRating();toast(boardSkin+' applied')}
 function choosePieces(i){if(!pieceSkins[i])return;pieceSkin=pieceSkins[i];localStorage.setItem('chessnova-piece-skin',pieceSkin);render();if(typeof accountSaveRating==='function')accountSaveRating();toast(pieceSkin+' selected')}
 function setPalette(i,el){chooseSkin(i);$$('.color-dot').forEach(x=>x.classList.remove('active'));if(el)el.classList.add('active')}
-function puzzles(){return pageHead('DAILY TRAINING','One position. One brilliant idea.','Build your tactical vision with a fresh challenge.')+'<div class="grid two"><div class="card"><div class="card-title"><h3>Daily puzzle</h3><span class="pill">+5 practice points</span></div><div class="puzzle-board">'+boardMarkup('mini-board',false)+'</div><div style="text-align:center;margin-top:15px"><strong>White to move</strong><p class="muted" style="font-size:11px">Find the strongest continuation. This is a visual puzzle prototype.</p><button class="btn primary" onclick="toast(\'Puzzle answer preview: Nf7+ (illustrative)\')">Reveal hint ✦</button> <button class="btn ghost" onclick="toast(\'Puzzle marked for later\')">Save puzzle</button></div></div><div class="card"><div class="card-title"><h3>Your puzzle progress</h3><span class="muted">This week</span></div><div class="stat" style="padding:8px 0"><div class="label">Puzzle rating</div><div class="value">1,340</div><div class="delta">↗ +60 this month</div></div><div class="progress"><span style="width:68%"></span></div><p class="muted" style="font-size:10px;margin:7px 0 18px">68% of your weekly goal</p>'+[['Tactics','Forks, pins & skewers','12 / 20','60%'],['Checkmates','Spot the finishing move','8 / 10','80%'],['Endgames','Convert an advantage','4 / 8','50%']].map(x=>'<div class="lesson"><div class="lesson-icon">✦</div><div style="flex:1"><strong>'+x[0]+'</strong><small>'+x[1]+' · '+x[2]+'</small><div class="progress"><span style="width:'+x[3]+'"></span></div></div></div>').join('')+'</div></div>'}
+var dailyPuzzleSet=[
+ {id:"mate-net-01",fen:"7k/8/5KQ1/8/8/8/8/8 w - - 0 1",solution:"Qg7#",title:"The protected queen",theme:"Checkmate in one",hint:"The queen can move next to the black king because your king protects the destination.",explain:"Qg7 is checkmate. The queen checks along the seventh rank and controls the escape squares; the white king protects the queen on g7."},
+ {id:"mate-net-02",fen:"7k/5K2/4Q3/8/8/8/8/8 w - - 0 1",solution:"Qg8#",title:"Queen on the back rank",theme:"Checkmate in one",hint:"Look for a queen move that gives check right beside the black king. Your king protects the landing square.",explain:"Qg8 is checkmate. The queen checks the king on h8 and is protected by the white king on f7."},
+ {id:"mate-net-03",fen:"7k/2Q5/5K2/8/8/8/8/8 w - - 0 1",solution:"Qg7#",title:"A queen-and-king net",theme:"Checkmate in one",hint:"The g7 square is defended by your king. Can the queen reach it with check?",explain:"Qg7 is checkmate. The queen gives check on the diagonal to h8 and the white king protects g7."}
+];
+var puzzleGame=null,puzzleSelected=null,puzzleHint=false,puzzleMessage="",puzzleSolved=false,puzzleDateKey="",puzzleHistory={};
+function puzzleTodayKey(){return new Date().toISOString().slice(0,10)}
+function puzzleToday(){var d=new Date(puzzleTodayKey()+"T00:00:00Z"),day=Math.floor(d.getTime()/86400000);return dailyPuzzleSet[((day%dailyPuzzleSet.length)+dailyPuzzleSet.length)%dailyPuzzleSet.length]}
+function puzzleInit(){
+ var p=puzzleToday(),key=puzzleTodayKey();
+ if(puzzleDateKey===key&&puzzleGame)return;
+ puzzleDateKey=key;puzzleGame=new Chess(p.fen);puzzleSelected=null;puzzleHint=false;puzzleMessage="Find the strongest move.";puzzleSolved=!!puzzleHistory[key];
+ try{puzzleHistory=JSON.parse(localStorage.getItem('chessnova-puzzle-history')||'{}')||{};puzzleSolved=!!puzzleHistory[key]}catch(e){puzzleHistory={}}
+}
+function puzzleBoard(){
+ if(!puzzleGame)return '';
+ var b=puzzleGame.board(),legal=puzzleSelected?puzzleGame.moves({square:puzzleSelected,verbose:true}).map(function(m){return m.to}):'',out='<div class="board chess-live-board" style="max-width:520px;margin:0 auto">';
+ for(var r=0;r<8;r++)for(var c=0;c<8;c++){
+  var sq="abcdefgh"[c]+(8-r),piece=b[r][c],cls="sq "+((r+c)%2===0?"light":"dark");
+  if(legal.indexOf(sq)>=0)cls+=" legal";if(puzzleSelected===sq)cls+=" selected";
+  out+='<button type="button" class="'+cls+'" onclick="puzzleTap(\''+sq+'\')" aria-label="'+sq+'">'+(piece?chessPieceVisual(piece.type,piece.color):'')+'</button>';
+ }
+ return out+'</div>';
+}
+function puzzleTap(square){
+ puzzleInit();if(puzzleSolved)return;
+ var piece=puzzleGame.get(square);
+ if(puzzleSelected){
+  var legal=puzzleGame.moves({square:puzzleSelected,verbose:true}).filter(function(m){return m.to===square});
+  if(legal.length){
+   var move=puzzleGame.move({from:puzzleSelected,to:square,promotion:'q'});
+   puzzleSelected=null;
+   if(move&&move.san===puzzleToday().solution){
+    puzzleSolved=true;puzzleMessage="Brilliant! Correct — "+move.san+" is checkmate.";
+    puzzleHistory[puzzleDateKey]=puzzleToday().id;localStorage.setItem('chessnova-puzzle-history',JSON.stringify(puzzleHistory));
+    if(chessNovaClient&&chessNovaUser&&chessNovaUser.email_confirmed_at)chessNovaClient.from('daily_puzzle_completions').upsert({user_id:chessNovaUser.id,puzzle_date:puzzleDateKey,puzzle_id:puzzleToday().id},{onConflict:'user_id,puzzle_date'}).then(function(r){if(r.error)console.warn('Puzzle completion sync failed:',r.error.message)});
+   }else{if(move)puzzleGame.undo();puzzleMessage="Not quite. Look for a move that checkmates immediately."}
+   render();return;
+  }
+ }
+ if(piece&&piece.color===puzzleGame.turn())puzzleSelected=square;else puzzleSelected=null;
+ render();
+}
+function puzzleShowHint(){puzzleInit();puzzleHint=true;puzzleMessage=puzzleToday().hint;render()}
+function puzzles(){
+ puzzleInit();var p=puzzleToday(),days=Object.keys(puzzleHistory).length,streak=0,d=new Date(puzzleTodayKey()+"T00:00:00Z");
+ while(puzzleHistory[d.toISOString().slice(0,10)]){streak++;d.setUTCDate(d.getUTCDate()-1)}
+ return pageHead('DAILY TRAINING','One position. One brilliant idea.','A new tactical challenge every day. Solve it on the board to build your streak.')+
+ '<div class="grid two"><div class="card"><div class="card-title"><div><h3>Daily puzzle</h3><span class="muted" style="font-size:10px">'+p.theme+' · '+puzzleDateKey+'</span></div><span class="pill">+5 points</span></div>'+
+ '<h3 style="margin:8px 0 4px">'+p.title+'</h3><div style="font-size:12px;color:var(--muted);margin-bottom:12px">White to move · Find the winning move</div>'+puzzleBoard()+
+ '<div style="text-align:center;margin-top:15px"><strong>'+(puzzleSolved?'Solved for today ✓':'Your move')+'</strong><p class="muted" style="font-size:11px;min-height:18px">'+accountEscapeHTML(puzzleMessage)+'</p>'+
+ (puzzleSolved?'<span class="pill">Completed · Come back tomorrow</span>':'<button class="btn ghost" onclick="puzzleShowHint()">Show hint ✦</button>')+
+ '<button class="btn ghost" onclick="puzzleInit();puzzleGame=new Chess(p.fen);puzzleSelected=null;puzzleMessage=\'Try again from the starting position.\';render()">Reset</button></div>'+
+ (puzzleSolved?'<div class="card" style="margin-top:14px"><strong>Why it works</strong><p class="muted" style="font-size:12px;line-height:1.7">'+p.explain+'</p></div>':'')+
+ '</div><div class="card"><div class="card-title"><h3>Your puzzle progress</h3><span class="muted">Daily streak</span></div><div class="grid two"><div class="stat"><div class="label">Solved days</div><div class="value">'+days+'</div></div><div class="stat"><div class="label">Current streak</div><div class="value">'+streak+' 🔥</div></div></div>'+
+ '<div class="divider"></div><h3>How it works</h3><p class="muted" style="font-size:12px;line-height:1.7">A fresh daily position is selected automatically. Make a legal move on the board; the puzzle checks your move against the solution. Your completed days are saved on this device and synced to your account when you are signed in.</p>'+
+ (!chessNovaUser?'<div class="card" style="margin-top:12px"><strong>Keep your puzzle history</strong><p class="muted" style="font-size:11px">Sign in to sync completed daily puzzles across devices.</p><button class="btn primary small" onclick="accountOpen()">Connect account</button></div>':'')+
+ '</div></div>';
+}
 const learnLessons={
  pieces:{title:'Meet the six chess pieces',level:'Beginner · Start here',body:'Each piece has its own way of moving. Learn these first; every other chess idea builds on them.',steps:[['King','Moves one square in any direction. Keep it safe: if it is attacked, that is check.'],['Queen','Moves any number of squares horizontally, vertically, or diagonally. Powerful, but do not send it out too early.'],['Rook','Moves any number of squares along ranks and files. Rooks love open files.'],['Bishop','Moves any number of squares diagonally. Each bishop stays on the same colour squares.'],['Knight','Moves in an L shape: two squares one way, then one sideways. It can jump over pieces.'],['Pawn','Moves forward one square (two from its starting square), captures one square diagonally, and can promote on the last rank.'] ]},
  check:{title:'Check, checkmate & stalemate',level:'Beginner · The goal',body:'You win by checkmating the opposing king—not by capturing it.',steps:[['Check','Your king is attacked. You must get out of check immediately.'],['Three ways to answer check','Move the king, capture the checking piece, or block the attack (blocking does not work against a knight check).'],['Checkmate','The king is in check and there is no legal move that removes the attack. The game ends.'],['Stalemate','The player to move is not in check but has no legal move. The game is a draw.']]},
@@ -480,7 +538,30 @@ function gambitOpen(id){
 }
 function closeLearnModal(){$('#modal-root').innerHTML=''}
 
-function leaderboards(){return pageHead('THE COMMUNITY','Climb the leaderboard.','A snapshot of the ChessNova demo community rankings.')+'<div class="tabs"><button class="tab active">Rapid</button><button class="tab" onclick="toast(\'Blitz leaderboard preview\')">Blitz</button><button class="tab" onclick="toast(\'Bullet leaderboard preview\')">Bullet</button><button class="tab" onclick="toast(\'Classical leaderboard preview\')">Classical</button></div><div class="card"><div class="card-title"><h3>Top players · Rapid</h3><span class="muted" style="font-size:10px">Demo data · Global</span></div><table class="table"><thead><tr><th>Rank</th><th>Player</th><th>Rating</th><th>Games</th><th>Trend</th></tr></thead><tbody>'+[['1','♛ Magnus North','2,840','1,204','↗'],['2','♞ Elena Vale','2,765','986','↗'],['3','♜ Kai Mercer','2,710','1,552','—'],['4','♝ Sofia Chen','2,684','745','↗'],['5','♟ Oliver Reed','2,650','1,018','↘'],['6','◎ Nova Player','1,200','128','↗']].map((x,i)=>'<tr><td style="color:'+(i<3?'var(--gold)':'var(--muted)')+'">#'+x[0]+'</td><td>'+x[1]+'</td><td><strong>'+x[2]+'</strong></td><td>'+x[3]+'</td><td style="color:var(--accent)">'+x[4]+'</td></tr>').join('')+'</tbody></table></div>'}
+var leaderboardRows=[],leaderboardLoaded=false,leaderboardLoading=false,leaderboardError="";
+function leaderboardLoad(force){
+ if(!chessNovaClient){leaderboardLoaded=true;leaderboardRows=[];leaderboardError="Connect to ChessNova to load the live community leaderboard.";if(current==="leaderboards")render();return}
+ if(leaderboardLoading||(!force&&leaderboardLoaded))return;
+ leaderboardLoading=true;leaderboardError="";
+ chessNovaClient.from('leaderboard_entries').select('user_id,username,avatar,country,rapid_rating,games_played,wins,updated_at').order('rapid_rating',{ascending:false}).order('games_played',{ascending:false}).limit(100).then(function(r){
+  leaderboardLoading=false;leaderboardLoaded=true;
+  if(r.error){leaderboardError="Could not load rankings: "+r.error.message;leaderboardRows=[]}
+  else{leaderboardRows=r.data||[]}
+  if(current==="leaderboards")render();
+ });
+}
+function leaderboards(){
+ if(!leaderboardLoaded&&!leaderboardLoading)setTimeout(function(){leaderboardLoad(false)},0);
+ var rows=leaderboardRows.map(function(p,i){
+  var mine=chessNovaUser&&p.user_id===chessNovaUser.id;
+  return '<tr style="'+(mine?'background:rgba(217,166,160,.12)':'')+'"><td style="color:'+(i<3?'var(--gold)':'var(--muted)')+'">#'+(i+1)+'</td><td><span style="font-size:18px;margin-right:7px">'+accountEscapeHTML(p.avatar||'😺')+'</span><strong>'+accountEscapeHTML(p.username)+'</strong>'+(mine?' <span class="pill">YOU</span>':'')+(p.country?' <small class="muted">· '+accountEscapeHTML(p.country)+'</small>':'')+'</td><td><strong>'+Number(p.rapid_rating||1200).toLocaleString()+'</strong></td><td>'+Number(p.games_played||0).toLocaleString()+'</td><td>'+Number(p.wins||0).toLocaleString()+'</td></tr>';
+ }).join('');
+ return pageHead('THE COMMUNITY','Climb the leaderboard.','Live rankings from verified ChessNova accounts, updated when players sync their rapid ratings.','<button class="btn ghost" onclick="leaderboardLoad(true)">↻ Refresh</button>')+
+ '<div class="card"><div class="card-title"><div><h3>Global · Rapid</h3><span class="muted" style="font-size:10px">Top 100 · Highest rating first</span></div><span class="pill">'+(leaderboardLoaded?leaderboardRows.length+' players':'Loading…')+'</span></div>'+
+ (leaderboardError?'<p class="muted">'+accountEscapeHTML(leaderboardError)+'</p>':'')+
+ '<div style="overflow-x:auto"><table class="table"><thead><tr><th>Rank</th><th>Player</th><th>Rating</th><th>Games</th><th>Wins</th></tr></thead><tbody>'+ (rows||'<tr><td colspan="5" class="muted" style="text-align:center;padding:28px">'+(leaderboardLoading?'Loading live rankings…':'No ranked players yet. Sign in and play to appear here.')+'</td></tr>')+'</tbody></table></div></div>'+
+ (!chessNovaUser?'<div class="card" style="margin-top:14px"><strong>Want to appear on the leaderboard?</strong><p class="muted">Create a verified account and sync your rapid rating.</p><button class="btn primary" onclick="accountOpen()">Sign in / Create account</button></div>':'');
+}
 function profile(){
  let signed=!!(chessNovaUser&&chessNovaUser.email_confirmed_at);
  let name=accountEscapeHTML(accountDisplayName());
@@ -672,7 +753,7 @@ async function accountSaveRating(){
  if(!chessNovaClient||!chessNovaUser||!chessNovaUser.email_confirmed_at)return;
  let username=accountSafeUsername((chessNovaProfile&&chessNovaProfile.username)||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]);
  let profile=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,updated_at:new Date().toISOString()},{onConflict:'id'});
- if(profile.error){console.warn('Profile sync failed:',profile.error.message);return;}
+ if(profile.error){console.warn('Profile sync failed:',profile.error.message);return;}\n let pub=await chessNovaClient.from('leaderboard_entries').upsert({user_id:chessNovaUser.id,username:username,avatar:(chessNovaProfileMeta&&chessNovaProfileMeta.avatar)||'😺',country:(chessNovaProfileMeta&&chessNovaProfileMeta.country)||'',rapid_rating:Math.max(100,Math.min(4000,Math.round(chessPlayerRating))),games_played:chessStats.games_played||0,wins:chessStats.wins||0,updated_at:new Date().toISOString()},{onConflict:'user_id'});\n if(pub.error)console.warn('Leaderboard publish failed:',pub.error.message);else{leaderboardLoaded=false;if(current==='leaderboards')leaderboardLoad(true)}
  let saved=await chessNovaClient.functions.invoke('chessnova-private-data',{body:{action:'save',payload:{
   rapid_rating:chessPlayerRating,rating_deviation:chessPlayerRD,board_skin:boardSkin,piece_skin:pieceSkin,
   games_played:chessStats.games_played,wins:chessStats.wins,losses:chessStats.losses,draws:chessStats.draws,
