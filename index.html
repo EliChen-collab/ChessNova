@@ -320,7 +320,7 @@ var orangeCreamPieceData={};
 var orangeCreamPieceNames=['king-white','queen-white','rook-white','bishop-white','knight-white','pawn-white','king-black','queen-black','rook-black','bishop-black','knight-black','pawn-black'];
 function loadOrangeCreamPieces(){
   orangeCreamPieceNames.forEach(function(name){
-    var url=new URL('assets/orange-cream-kingdom/'+name+'.png.b64?v=20261229-1',document.baseURI).href;
+    var url=new URL('assets/orange-cream-kingdom/'+name+'.png.b64?v=20261229-2',document.baseURI).href;
     fetch(url,{cache:'no-store'}).then(function(r){
       if(!r.ok)throw new Error('Piece asset unavailable: '+name+' ('+r.status+')');
       return r.text();
