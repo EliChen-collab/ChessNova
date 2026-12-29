@@ -394,7 +394,7 @@ function setPalette(i,el){chooseSkin(i);$$('.color-dot').forEach(x=>x.classList.
 var dailyPuzzleSet=[
  {id:"mate-net-01",fen:"7k/8/5KQ1/8/8/8/8/8 w - - 0 1",solution:"Qg7#",title:"The protected queen",theme:"Checkmate in one",hint:"The queen can move next to the black king because your king protects the destination.",explain:"Qg7 is checkmate. The queen checks along the seventh rank and controls the escape squares; the white king protects the queen on g7."},
  {id:"mate-net-02",fen:"7k/5K2/6Q1/8/8/8/8/8 w - - 0 1",solution:"Qg8#",title:"Queen on the back rank",theme:"Checkmate in one",hint:"Look for a queen move that gives check right beside the black king. Your king protects the landing square.",explain:"Qg8 is checkmate. The queen checks the king on h8 and is protected by the white king on f7."},
- {id:"mate-net-03",fen:"7k/2Q5/5K2/8/8/8/8/8 w - - 0 1",solution:"Qg7#",title:"A queen-and-king net",theme:"Checkmate in one",hint:"The g7 square is defended by your king. Can the queen reach it with check?",explain:"Qg7 is checkmate. The queen gives check on the diagonal to h8 and the white king protects g7."}
+ {id:"mate-net-03",fen:"7k/2Q5/5K2/8/8/8/8/8 w - - 0 1",solution:"Qg7#",title:"A queen-and-king net",theme:"Checkmate in one",hint:"The g7 square is defended by your king. Can the queen reach it with check?",explain:"Qg7 is checkmate. The queen gives check on the diagonal to h8 and the white king protects g7."},\n {id:"mate-net-04",fen:"k7/8/1QK5/8/8/8/8/8 w - - 0 1",solution:"Qb7#",title:"Mirror-image mate",theme:"Checkmate in one",hint:"The queen can land on b7 because the king guards that square.",explain:"Qb7 is checkmate. The queen attacks the king on a8 and is protected by the white king on c6."},\n {id:"mate-net-05",fen:"k7/2K5/1Q6/8/8/8/8/8 w - - 0 1",solution:"Qb8#",title:"A guarded back-rank square",theme:"Checkmate in one",hint:"Find the queen move to the back rank. Your king protects the destination.",explain:"Qb8 is checkmate. The queen checks the king on a8 and is protected by the king on c7."},\n {id:"mate-net-06",fen:"k7/5Q2/2K5/8/8/8/8/8 w - - 0 1",solution:"Qb7#",title:"Close the escape squares",theme:"Checkmate in one",hint:"The queen has a clear path along the seventh rank to b7.",explain:"Qb7 is checkmate. The queen checks the king on a8 and the white king protects b7."}
 ];
 var puzzleGame=null,puzzleSelected=null,puzzleHint=false,puzzleMessage="",puzzleSolved=false,puzzleDateKey="",puzzleHistory={};
 async function puzzleLoadCloud(){
@@ -639,7 +639,7 @@ function accountInit(){
  catch(e){console.error('ChessNova auth initialization failed.');accountPaint();return;}
  chessNovaClient.auth.getSession().then(async function(r){
   chessNovaUser=r.data&&r.data.session?r.data.session.user:null;
-  if(chessNovaUser&&chessNovaUser.email_confirmed_at)await accountLoadProfile();
+  if(chessNovaUser&&chessNovaUser.email_confirmed_at){await accountLoadProfile();await puzzleLoadCloud();}
   accountPaint();
  }).catch(function(){accountPaint()});
  chessNovaClient.auth.onAuthStateChange(function(event,session){
