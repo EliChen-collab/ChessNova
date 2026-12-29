@@ -305,7 +305,7 @@ body{background:radial-gradient(ellipse at 82% -15%,#f3c9c655,transparent 38%),r
 <script src="supabase-config.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-let current='home',selectedBot=null,selectedTime='10 + 0',boardSkin='Strawberry Cat',pieceSkin=(localStorage.getItem('chessnova-piece-skin')==='Original Staunton'?'Cat Café Cats':(localStorage.getItem('chessnova-piece-skin')||'Cat Café Cats')),selectedSquare=null,moveNo=1,gameEnded=false,light=false;
+let current='home',selectedBot=null,selectedTime='10 + 0',boardSkin=(localStorage.getItem('chessnova-board-skin')||'Strawberry Cat'),pieceSkin=(localStorage.getItem('chessnova-piece-skin')==='Original Staunton'?'Cat Café Cats':(localStorage.getItem('chessnova-piece-skin')||'Cat Café Cats')),selectedSquare=null,moveNo=1,gameEnded=false,light=false;
 let chessNovaProfileMeta={avatar:'😺',country:'',bio:'',created_at:null};
 const names={home:'Overview',play:'Play chess',bots:'Bot library',bot:'Bot profile',game:'Game room',customize:'Board & pieces',plus:'Nova Plus',puzzles:'Puzzles',learn:'Learn',leaderboards:'Leaderboards',profile:'Player profile',stats:'Statistics',settings:'Settings'};
 const bots=[
@@ -403,8 +403,24 @@ function endGame(){gameEnded=true;$('#modal-root').innerHTML='<div class="modal-
 function closeModal(e){if(e.target.classList.contains('modal-back'))$('#modal-root').innerHTML=''}
 function customize(){return pageHead('MAKE IT YOURS','A board that feels like home.','Explore the details — from the square colors to the character of each piece.')+'<div class="grid two"><div class="card"><div class="card-title"><h3>Live board preview</h3><span class="pill">Preview</span></div><div style="display:grid;place-items:center;padding:5px 0 15px">'+boardMarkup('mini-board',false)+'</div><div class="field"><label>Board color palette</label><div style="display:flex;gap:15px;padding:8px 5px">'+[['#F8E8D8','#D9A6A0'],['#F3EFEB','#5D5864'],['#F5E2C8','#C88956'],['#E8DDF5','#8B78B7'],['#F0E2D2','#A87962']].map((c,i)=>'<button class="color-dot '+(i===0?'active':'')+'" style="background:linear-gradient(135deg,'+c[0]+' 50%,'+c[1]+' 50%)" onclick="setPalette('+i+',this)" title="Palette '+(i+1)+'"></button>').join('')+'</div></div></div><div class="card"><div class="card-title"><h3>Piece preview</h3><span class="muted" style="font-size:10px">Style sample</span></div><div class="piece-preview" id="piece-preview">'+chessPieceVisual("K","white")+chessPieceVisual("Q","white")+chessPieceVisual("R","white")+chessPieceVisual("B","white")+chessPieceVisual("N","white")+chessPieceVisual("P","white")+'</div><div class="field"><label>Piece color</label><div style="display:flex;gap:10px;padding:8px 3px"><button class="color-dot active" style="background:#f5f2e9" onclick="toast(\'Ivory pieces selected\')"></button><button class="color-dot" style="background:#202b27" onclick="toast(\'Charcoal pieces selected\')"></button><button class="color-dot" style="background:#c7a47a" onclick="toast(\'Warm wood pieces selected\')"></button><button class="color-dot" style="background:#a6d8c1" onclick="toast(\'Mint pieces selected\')"></button></div></div><button class="btn ghost small" onclick="toast(\'Your preview preferences are selected\')">Save preview preferences</button></div></div><div class="card" style="margin-top:16px"><div class="card-title"><h3>Board skins</h3><span class="muted" style="font-size:10px">13 distinct worlds</span></div><div class="skin-grid">'+skins.map((s,i)=>'<button class="skin '+(boardSkin===s[0]?'selected':'')+'" onclick="chooseSkin('+i+')"><div class="skin-preview" style="--a:'+s[1]+';--b:'+s[2]+'">'+Array(16).fill('<i></i>').join('')+'<em>'+(s[3]||"🐾")+'</em></div><strong>'+s[0]+'</strong>'+(boardSkin===s[0]?'<span class="check"> ✓</span>':'')+'</button>').join('')+'</div></div><div class="card" style="margin-top:16px"><div class="card-title"><h3>Piece sets</h3><span class="muted" style="font-size:10px">14 distinct designs</span></div><div class="skin-grid">'+pieceSkins.map((s,i)=>'<button class="skin '+(pieceSkin===s?'selected':'')+'" onclick="choosePieces('+i+')"><div class="piece-preview" >'+pieceSetPreview(s)+'</div><strong>'+s+'</strong>'+(pieceSkin===s?'<span class="check"> ✓</span>':'')+'</button>').join('')+'</div></div>'}
 function novaPlusPage(){return '<div class="card" style="background:linear-gradient(125deg,#30253e,#684a70 55%,#d28b9c);color:#fff;padding:30px"><div class="eyebrow">✦ CHESSNOVA MEMBERSHIP</div><h1 style="font-size:38px;margin:8px 0">Nova Plus</h1><p>A little more magic for every match. Unlock all premium boards and piece sets.</p><span class="pill">All premium skins</span> <span class="pill">Member profile badge</span></div><div class="grid two" style="margin-top:16px"><div class="card"><div class="eyebrow">MONTHLY</div><div style="font-size:34px;font-weight:800">$4.99 <small>CAD / month</small></div><p class="muted">Flexible access. Cancel anytime.</p></div><div class="card"><div class="eyebrow">BEST VALUE · YEARLY</div><div style="font-size:34px;font-weight:800">$39.99 <small>CAD / year</small></div><p class="muted">About $3.33 per month — save 33%.</p></div></div><div class="card" style="margin-top:16px"><h3>Included with Nova Plus</h3><div class="lesson"><div class="lesson-icon">🎨</div><div><strong>All 13 board worlds</strong><small>From Sakura Garden to Celestial themes.</small></div></div><div class="lesson"><div class="lesson-icon">♛</div><div><strong>All 14 piece collections</strong><small>Including Royal Porcelain and Celestial Gold.</small></div></div><div class="lesson"><div class="lesson-icon">✦</div><div><strong>Nova Plus profile badge</strong><small>Show your membership on your profile.</small></div></div><button class="btn primary" onclick="toast(&quot;Preview only — payments are not enabled yet.&quot;)">Coming soon · Preview only</button></div><p class="muted" style="font-size:11px">Proposed Canadian-dollar prices. Preview only: no payment or subscription is created.</p>'}
-function chooseSkin(i){if(!skins[i])return;boardSkin=skins[i][0];render();if(typeof accountSaveRating==='function')accountSaveRating();toast(boardSkin+' applied')}
-function choosePieces(i){if(!pieceSkins[i])return;pieceSkin=pieceSkins[i];localStorage.setItem('chessnova-piece-skin',pieceSkin);render();if(typeof accountSaveRating==='function')accountSaveRating();toast(pieceSkin+' selected')}
+async function chooseSkin(i){
+ if(!skins[i])return;
+ boardSkin=skins[i][0];
+ localStorage.setItem('chessnova-board-skin',boardSkin);
+ render();
+ let synced=false;
+ if(typeof accountSaveRating==='function')synced=await accountSaveRating();
+ toast(boardSkin+(synced?' saved to your account':' applied on this device'+(chessNovaUser?' · account sync unavailable':' · sign in to sync')));
+}
+async function choosePieces(i){
+ if(!pieceSkins[i])return;
+ pieceSkin=pieceSkins[i];
+ localStorage.setItem('chessnova-piece-skin',pieceSkin);
+ render();
+ let synced=false;
+ if(typeof accountSaveRating==='function')synced=await accountSaveRating();
+ toast(pieceSkin+(synced?' saved to your account':' selected on this device'+(chessNovaUser?' · account sync unavailable':' · sign in to sync')));
+}
 function setPalette(i,el){chooseSkin(i);$$('.color-dot').forEach(x=>x.classList.remove('active'));if(el)el.classList.add('active')}
 var dailyPuzzleSet=[
  {id:"mate-net-01",fen:"7k/8/5KQ1/8/8/8/8/8 w - - 0 1",solution:"Qg7#",title:"The protected queen",theme:"Checkmate in one",hint:"The queen can move next to the black king because your king protects the destination.",explain:"Qg7 is checkmate. The queen checks along the seventh rank and controls the escape squares; the white king protects the queen on g7."},
@@ -784,7 +800,7 @@ async function accountSignOut(){
  chessNovaUser=null;chessNovaProfile=null;accountRecoveryMode=false;accountPaint();accountClose();toast('You are signed out.');
 }
 async function accountSaveRating(){
- if(!chessNovaClient||!chessNovaUser||!chessNovaUser.email_confirmed_at)return;
+ if(!chessNovaClient||!chessNovaUser||!chessNovaUser.email_confirmed_at)return false;
  let username=accountSafeUsername((chessNovaProfile&&chessNovaProfile.username)||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]);
  let profile=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,updated_at:new Date().toISOString()},{onConflict:'id'});
  if(profile.error){console.warn('Profile sync failed:',profile.error.message);return;}
@@ -795,7 +811,8 @@ async function accountSaveRating(){
   games_played:chessStats.games_played,wins:chessStats.wins,losses:chessStats.losses,draws:chessStats.draws,
   peak_rating:chessStats.peak_rating,recent_games:chessStats.recent_games
  }}});
- if(saved.error)console.warn('Encrypted player-data sync failed:',saved.error.message);
+ if(saved.error){console.warn('Encrypted player-data sync failed:',saved.error.message);return false;}
+ return true;
 }
 accountInit();
 render();
