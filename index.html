@@ -308,7 +308,7 @@ body{background:radial-gradient(ellipse at 82% -15%,#f3c9c655,transparent 38%),r
 <script src="chess.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
-<script src="chess-runtime.js?v=20261229-1"></script>
+
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let current='home',selectedBot=null,selectedTime='10 + 0',boardSkin=(localStorage.getItem('chessnova-board-skin')||'Strawberry Cat'),pieceSkin=(localStorage.getItem('chessnova-piece-skin')||'Cat Café Cats'),selectedSquare=null,moveNo=1,gameEnded=false,light=false;
@@ -849,4 +849,6 @@ async function accountSaveRating(){
 accountInit();
 render();
 </script>
+<script src="chess-runtime.js?v=20261229-2"></script>
+<script>accountInit();render();</script>
 </body></html>
