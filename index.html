@@ -306,6 +306,7 @@ body{background:radial-gradient(ellipse at 82% -15%,#f3c9c655,transparent 38%),r
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let current='home',selectedBot=null,selectedTime='10 + 0',boardSkin=(localStorage.getItem('chessnova-board-skin')||'Strawberry Cat'),pieceSkin=(localStorage.getItem('chessnova-piece-skin')==='Original Staunton'?'Cat Café Cats':(localStorage.getItem('chessnova-piece-skin')||'Cat Café Cats')),selectedSquare=null,moveNo=1,gameEnded=false,light=false;
+let skinSelectionRevision=0;
 let chessNovaProfileMeta={avatar:'😺',country:'',bio:'',created_at:null};
 const names={home:'Overview',play:'Play chess',bots:'Bot library',bot:'Bot profile',game:'Game room',customize:'Board & pieces',plus:'Nova Plus',puzzles:'Puzzles',learn:'Learn',leaderboards:'Leaderboards',profile:'Player profile',stats:'Statistics',settings:'Settings'};
 const bots=[
@@ -414,6 +415,7 @@ async function chooseSkin(i){
 }
 async function choosePieces(i){
  if(!pieceSkins[i])return;
+ skinSelectionRevision++;
  pieceSkin=pieceSkins[i];
  localStorage.setItem('chessnova-piece-skin',pieceSkin);
  render();
@@ -694,6 +696,7 @@ function accountInit(){
 }
 async function accountLoadProfile(){
  if(!chessNovaClient||!chessNovaUser||!chessNovaUser.email_confirmed_at)return;
+ const skinRevisionAtLoad=skinSelectionRevision;
  let r=await chessNovaClient.from('profiles').select('username,avatar,country,bio,created_at').eq('id',chessNovaUser.id).maybeSingle();
  if(r.error){console.warn('ChessNova profile could not be loaded:',r.error.message);return;}
  if(r.data)chessNovaProfile=r.data;
@@ -713,8 +716,10 @@ async function accountLoadProfile(){
   let d=privateResult.data.payload;
   if(Number.isFinite(Number(d.rapid_rating))){chessPlayerRating=Number(d.rapid_rating);localStorage.setItem('chessnova-rating',String(chessPlayerRating));}
   if(Number.isFinite(Number(d.rating_deviation))){chessPlayerRD=Number(d.rating_deviation);localStorage.setItem('chessnova-rd',String(chessPlayerRD));}
-  if(typeof d.board_skin==='string'&&skins.some(x=>x[0]===d.board_skin))boardSkin=d.board_skin;
-  if(typeof d.piece_skin==='string'&&pieceSkins.indexOf(d.piece_skin)>=0){pieceSkin=d.piece_skin==='Original Staunton'?'Cat Café Cats':d.piece_skin;localStorage.setItem('chessnova-piece-skin',pieceSkin);if(d.piece_skin==='Original Staunton')setTimeout(function(){accountSaveRating()},0);}
+  if(skinRevisionAtLoad===skinSelectionRevision){
+   if(typeof d.board_skin==='string'&&skins.some(x=>x[0]===d.board_skin)){boardSkin=d.board_skin;localStorage.setItem('chessnova-board-skin',boardSkin);}
+   if(typeof d.piece_skin==='string'&&pieceSkins.indexOf(d.piece_skin)>=0){pieceSkin=d.piece_skin==='Original Staunton'?'Cat Café Cats':d.piece_skin;localStorage.setItem('chessnova-piece-skin',pieceSkin);if(d.piece_skin==='Original Staunton')setTimeout(function(){accountSaveRating()},0);}
+  }
   if(typeof chessStatsLoad==='function')chessStatsLoad(d);
  }else if(!privateResult.error&&privateResult.data&&privateResult.data.payload===null){await accountSaveRating();}
  else if(privateResult.error&&privateResult.error.context&&privateResult.error.context.status!==404){
