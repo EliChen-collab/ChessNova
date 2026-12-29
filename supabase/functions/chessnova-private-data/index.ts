@@ -58,16 +58,34 @@ const pieceSkins = new Set([
 function validatePayload(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid player data.");
   const input = value as Record<string, unknown>;
-  const allowed = new Set(["rapid_rating", "rating_deviation", "board_skin", "piece_skin"]);
+  const allowed = new Set([
+    "rapid_rating", "rating_deviation", "board_skin", "piece_skin",
+    "games_played", "wins", "losses", "draws", "peak_rating", "recent_games",
+  ]);
   if (Object.keys(input).some((key) => !allowed.has(key))) throw new Error("Unsupported player-data field.");
   const payload: Record<string, unknown> = {};
-  if (input.rapid_rating !== undefined) {
-    if (typeof input.rapid_rating !== "number" || !Number.isInteger(input.rapid_rating) || input.rapid_rating < 100 || input.rapid_rating > 4000) throw new Error("Invalid rating.");
-    payload.rapid_rating = input.rapid_rating;
+  for (const field of ["rapid_rating", "rating_deviation", "games_played", "wins", "losses", "draws", "peak_rating"]) {
+    const value = input[field];
+    if (value === undefined) continue;
+    if (typeof value !== "number" || !Number.isInteger(value)) throw new Error("Invalid " + field + ".");
+    const limits: Record<string, [number, number]> = {
+      rapid_rating: [100, 4000], rating_deviation: [45, 350],
+      games_played: [0, 100000], wins: [0, 100000], losses: [0, 100000],
+      draws: [0, 100000], peak_rating: [100, 4000],
+    };
+    const [min, max] = limits[field];
+    if (value < min || value > max) throw new Error("Invalid " + field + ".");
+    payload[field] = value;
   }
-  if (input.rating_deviation !== undefined) {
-    if (typeof input.rating_deviation !== "number" || !Number.isInteger(input.rating_deviation) || input.rating_deviation < 45 || input.rating_deviation > 350) throw new Error("Invalid rating deviation.");
-    payload.rating_deviation = input.rating_deviation;
+  if (["games_played", "wins", "losses", "draws"].some((key) => input[key] !== undefined)) {
+    const played = Number(input.games_played ?? 0);
+    const wins = Number(input.wins ?? 0);
+    const losses = Number(input.losses ?? 0);
+    const draws = Number(input.draws ?? 0);
+    if (wins + losses + draws !== played) throw new Error("Game totals do not match.");
+  }
+  if (input.rapid_rating !== undefined && input.peak_rating !== undefined && Number(input.peak_rating) < Number(input.rapid_rating)) {
+    throw new Error("Peak rating cannot be lower than current rating.");
   }
   if (input.board_skin !== undefined) {
     if (typeof input.board_skin !== "string" || !boardSkins.has(input.board_skin)) throw new Error("Invalid board skin.");
@@ -76,6 +94,19 @@ function validatePayload(value: unknown): Record<string, unknown> {
   if (input.piece_skin !== undefined) {
     if (typeof input.piece_skin !== "string" || !pieceSkins.has(input.piece_skin)) throw new Error("Invalid piece skin.");
     payload.piece_skin = input.piece_skin;
+  }
+  if (input.recent_games !== undefined) {
+    if (!Array.isArray(input.recent_games) || input.recent_games.length > 20) throw new Error("Invalid recent game history.");
+    payload.recent_games = input.recent_games.map((entry) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Invalid recent game.");
+      const game = entry as Record<string, unknown>;
+      if (!["win", "loss", "draw"].includes(String(game.result))) throw new Error("Invalid game result.");
+      if (typeof game.opponent !== "string" || game.opponent.length > 32) throw new Error("Invalid opponent name.");
+      if (typeof game.date !== "string" || game.date.length > 40 || !Number.isFinite(Date.parse(game.date))) throw new Error("Invalid game date.");
+      if (typeof game.rating !== "number" || !Number.isInteger(game.rating) || game.rating < 100 || game.rating > 4000) throw new Error("Invalid game rating.");
+      if (typeof game.change !== "number" || !Number.isInteger(game.change) || game.change < -500 || game.change > 500) throw new Error("Invalid rating change.");
+      return { result: game.result, opponent: game.opponent, date: game.date, rating: game.rating, change: game.change };
+    });
   }
   if (Object.keys(payload).length === 0) throw new Error("No supported player data supplied.");
   return payload;
@@ -92,14 +123,19 @@ Deno.serve(async (request: Request) => {
       return json({ error: "Sign in is required." }, 401, headers);
     }
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    const publishableKeysRaw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+    const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+    const publishableKey = publishableKeysRaw
+      ? (JSON.parse(publishableKeysRaw) as Record<string, string>).default
+      : Deno.env.get("SUPABASE_ANON_KEY");
+    const secretKey = secretKeysRaw
+      ? (JSON.parse(secretKeysRaw) as Record<string, string>).default
+      : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !publishableKey || !secretKey) {
       return json({ error: "Private-data service is not configured." }, 503, headers);
     }
 
-    // Validate the caller's JWT with Supabase Auth before using any privileged database access.
-    const authClient = createClient(supabaseUrl, anonKey, {
+    const authClient = createClient(supabaseUrl, publishableKey, {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false, autoRefreshToken: false },
     });
@@ -109,9 +145,7 @@ Deno.serve(async (request: Request) => {
       return json({ error: "A verified account is required." }, 401, headers);
     }
 
-    // The service-role credential exists only in the Supabase Edge Function environment.
-    // The user ID always comes from the verified JWT, never from request data.
-    const admin = createClient(supabaseUrl, serviceRoleKey, {
+    const admin = createClient(supabaseUrl, secretKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const body = await request.json();
