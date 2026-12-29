@@ -297,6 +297,19 @@ function chessApplyRating(result) {
   var actualDelta=chessPlayerRating-oldRating;
   return " Rating "+(actualDelta>=0?"+":"")+actualDelta+" · New rating "+chessPlayerRating+".";
 }
+function chessResetGameStats(){
+  if(!window.confirm("Reset your win rate and game record? This clears games played, wins, losses, draws, and recent match history. Your rating points and peak rating will stay unchanged."))return;
+  chessStats.games_played=0;
+  chessStats.wins=0;
+  chessStats.losses=0;
+  chessStats.draws=0;
+  chessStats.recent_games=[];
+  chessStatsSaveLocal();
+  if(typeof accountSaveRating==="function")accountSaveRating();
+  if(typeof accountPaint==="function")accountPaint();
+  toast("Win rate and game statistics reset. Rating points preserved.");
+  render();
+}
 function chessResetRatingPoints(){
   if(!window.confirm("Reset your rating points to 1,200? Your games and puzzle history will stay saved."))return;
   chessPlayerRating=1200;chessPlayerRD=350;
