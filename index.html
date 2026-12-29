@@ -234,7 +234,8 @@ body{background:radial-gradient(ellipse at 82% -15%,#f3c9c655,transparent 38%),r
 
 .account-link{border:0;background:transparent;color:var(--accent2);font-size:11px;font-weight:700;padding:12px 0 0;text-decoration:underline;cursor:pointer}
 .account-modal .field input{width:100%}
-\n</style>
+
+</style>
 <style>
 
 /* Playable chess board */
@@ -761,7 +762,9 @@ async function accountSaveRating(){
  if(!chessNovaClient||!chessNovaUser||!chessNovaUser.email_confirmed_at)return;
  let username=accountSafeUsername((chessNovaProfile&&chessNovaProfile.username)||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]);
  let profile=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,updated_at:new Date().toISOString()},{onConflict:'id'});
- if(profile.error){console.warn('Profile sync failed:',profile.error.message);return;}\n let pub=await chessNovaClient.from('leaderboard_entries').upsert({user_id:chessNovaUser.id,username:username,avatar:(chessNovaProfileMeta&&chessNovaProfileMeta.avatar)||'😺',country:(chessNovaProfileMeta&&chessNovaProfileMeta.country)||'',rapid_rating:Math.max(100,Math.min(4000,Math.round(chessPlayerRating))),games_played:chessStats.games_played||0,wins:chessStats.wins||0,updated_at:new Date().toISOString()},{onConflict:'user_id'});\n if(pub.error)console.warn('Leaderboard publish failed:',pub.error.message);else{leaderboardLoaded=false;if(current==='leaderboards')leaderboardLoad(true)}
+ if(profile.error){console.warn('Profile sync failed:',profile.error.message);return;}
+ let pub=await chessNovaClient.from('leaderboard_entries').upsert({user_id:chessNovaUser.id,username:username,avatar:(chessNovaProfileMeta&&chessNovaProfileMeta.avatar)||'😺',country:(chessNovaProfileMeta&&chessNovaProfileMeta.country)||'',rapid_rating:Math.max(100,Math.min(4000,Math.round(chessPlayerRating))),games_played:chessStats.games_played||0,wins:chessStats.wins||0,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+ if(pub.error)console.warn('Leaderboard publish failed:',pub.error.message);else{leaderboardLoaded=false;if(current==='leaderboards')leaderboardLoad(true)}
  let saved=await chessNovaClient.functions.invoke('chessnova-private-data',{body:{action:'save',payload:{
   rapid_rating:chessPlayerRating,rating_deviation:chessPlayerRD,board_skin:boardSkin,piece_skin:pieceSkin,
   games_played:chessStats.games_played,wins:chessStats.wins,losses:chessStats.losses,draws:chessStats.draws,
