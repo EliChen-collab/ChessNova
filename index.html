@@ -642,7 +642,7 @@ function accountInit(){
  catch(e){console.error('ChessNova auth initialization failed.');accountPaint();return;}
  chessNovaClient.auth.getSession().then(async function(r){
   chessNovaUser=r.data&&r.data.session?r.data.session.user:null;
-  if(chessNovaUser&&chessNovaUser.email_confirmed_at){await accountLoadProfile();await puzzleLoadCloud();}
+  if(chessNovaUser&&chessNovaUser.email_confirmed_at){await accountLoadProfile();await puzzleLoadCloud();await accountSaveRating();}
   accountPaint();
  }).catch(function(){accountPaint()});
  chessNovaClient.auth.onAuthStateChange(function(event,session){
