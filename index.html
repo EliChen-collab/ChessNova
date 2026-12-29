@@ -804,20 +804,30 @@ async function accountSignOut(){
  if(chessNovaClient)await chessNovaClient.auth.signOut();
  chessNovaUser=null;chessNovaProfile=null;accountRecoveryMode=false;accountPaint();accountClose();toast('You are signed out.');
 }
+var accountLastSyncError='';
 async function accountSaveRating(){
- if(!chessNovaClient||!chessNovaUser||!chessNovaUser.email_confirmed_at)return false;
- let username=accountSafeUsername((chessNovaProfile&&chessNovaProfile.username)||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]);
- let profile=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,updated_at:new Date().toISOString()},{onConflict:'id'});
- if(profile.error){console.warn('Profile sync failed:',profile.error.message);return;}
- let pub=await chessNovaClient.from('leaderboard_entries').upsert({user_id:chessNovaUser.id,username:username,avatar:(chessNovaProfileMeta&&chessNovaProfileMeta.avatar)||'😺',country:(chessNovaProfileMeta&&chessNovaProfileMeta.country)||'',rapid_rating:Math.max(100,Math.min(4000,Math.round(chessPlayerRating))),games_played:chessStats.games_played||0,wins:chessStats.wins||0,updated_at:new Date().toISOString()},{onConflict:'user_id'});
- if(pub.error)console.warn('Leaderboard publish failed:',pub.error.message);else{leaderboardLoaded=false;if(current==='leaderboards')leaderboardLoad(true)}
- let saved=await chessNovaClient.functions.invoke('chessnova-private-data',{body:{action:'save',payload:{
-  rapid_rating:chessPlayerRating,rating_deviation:chessPlayerRD,board_skin:boardSkin,piece_skin:pieceSkin,
-  games_played:chessStats.games_played,wins:chessStats.wins,losses:chessStats.losses,draws:chessStats.draws,
-  peak_rating:chessStats.peak_rating,recent_games:chessStats.recent_games
- }}});
- if(saved.error){console.warn('Encrypted player-data sync failed:',saved.error.message);return false;}
- return true;
+ accountLastSyncError='';
+ if(!chessNovaClient){accountLastSyncError='Account service is not initialized';return false;}
+ if(!chessNovaUser){accountLastSyncError='Sign in first';return false;}
+ if(!chessNovaUser.email_confirmed_at){accountLastSyncError='Verify your email first';return false;}
+ try{
+  let username=accountSafeUsername((chessNovaProfile&&chessNovaProfile.username)||(chessNovaUser.user_metadata&&chessNovaUser.user_metadata.username)||chessNovaUser.email.split('@')[0]);
+  let profile=await chessNovaClient.from('profiles').upsert({id:chessNovaUser.id,username:username,updated_at:new Date().toISOString()},{onConflict:'id'});
+  if(profile.error)console.warn('Profile sync failed:',profile.error.message);
+  let pub=await chessNovaClient.from('leaderboard_entries').upsert({user_id:chessNovaUser.id,username:username,avatar:(chessNovaProfileMeta&&chessNovaProfileMeta.avatar)||'😺',country:(chessNovaProfileMeta&&chessNovaProfileMeta.country)||'',rapid_rating:Math.max(100,Math.min(4000,Math.round(chessPlayerRating))),games_played:chessStats.games_played||0,wins:chessStats.wins||0,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(pub.error)console.warn('Leaderboard publish failed:',pub.error.message);else{leaderboardLoaded=false;if(current==='leaderboards')leaderboardLoad(true)}
+  let saved=await chessNovaClient.functions.invoke('chessnova-private-data',{body:{action:'save',payload:{
+   rapid_rating:chessPlayerRating,rating_deviation:chessPlayerRD,board_skin:boardSkin,piece_skin:pieceSkin,
+   games_played:chessStats.games_played,wins:chessStats.wins,losses:chessStats.losses,draws:chessStats.draws,
+   peak_rating:chessStats.peak_rating,recent_games:chessStats.recent_games
+  }}});
+  if(saved.error){accountLastSyncError=saved.error.message||'Private account save failed';console.warn('Encrypted player-data sync failed:',saved.error);return false;}
+  return true;
+ }catch(e){
+  accountLastSyncError=e&&e.message?e.message:'Unexpected account sync error';
+  console.warn('Account sync failed:',e);
+  return false;
+ }
 }
 accountInit();
 render();
