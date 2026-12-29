@@ -412,58 +412,61 @@ const learnGambits=[
  {id:'budapest',name:'Budapest Gambit',level:'Intermediate',side:'Black',moves:'1. d4 Nf6 2. c4 e5',reply:'3. dxe5 Ng4 4. Bf4 Nc6',idea:'Black offers the e-pawn to develop quickly and attack the advanced white pawn. It can surprise unprepared opponents and lead to active piece play.',risk:'White can choose careful development and return the pawn at a suitable time. Black should know the main defensive setups.'},
  {id:'marshall',name:'Marshall Attack',level:'Advanced',side:'Black',moves:'1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 O-O 8. c3 d5',reply:'9. exd5 Nxd5',idea:'A serious Ruy Lopez counter-gambit: Black sacrifices a pawn for rapid development, open lines and a direct initiative against White’s king.',risk:'This is highly theoretical. White has several ways to avoid or meet it, so learn a complete line and understand the resulting attacking positions.'}
 ];
-var learnMissions=[
- {id:"knight",level:"Beginner",title:"Move the knight",goal:"Move the white knight from b1 to c3. Knights move in an L shape and can jump over pieces.",fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",from:"b1",to:"c3",hint:"From b1, count two squares toward the centre, then one square sideways.",success:"Nice! Nc3 develops a knight toward the centre. Notice how it jumped over the pawn on b2."},
- {id:"pawn",level:"Beginner",title:"Claim the centre",goal:"Play e2 to e4. A pawn may move two squares on its first move if both squares are clear.",fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",from:"e2",to:"e4",hint:"Select the pawn in front of your king, then choose the square two steps ahead.",success:"Great central move! The e-pawn controls d5 and f5 and opens lines for your bishop and queen."},
- {id:"bishop",level:"Beginner",title:"Develop your bishop",goal:"The e-pawns have moved. Move the bishop from f1 to c4 along the diagonal.",fen:"rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",from:"f1",to:"c4",hint:"Bishops travel diagonally. Trace the path through e2 and d3 to c4.",success:"Excellent! Your bishop is active and eyes the f7 square. Developing pieces helps you get ready to castle."},
- {id:"castle",level:"Intermediate",title:"Castle to safety",goal:"Castle kingside. Move the white king from e1 to g1; the rook will move automatically.",fen:"r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",from:"e1",to:"g1",hint:"Castling is the only chess move where the king moves two squares. The path must be clear and safe.",success:"Castling complete! The king is tucked away and the rook is brought toward the centre."},
- {id:"promote",level:"Intermediate",title:"Promote your pawn",goal:"Advance the white pawn from a7 to a8 and choose a queen. Promotion happens when a pawn reaches the last rank.",fen:"7k/P7/8/8/8/8/8/7K w - - 0 1",from:"a7",to:"a8",promotion:"q",hint:"A pawn reaching the eighth rank must become a queen, rook, bishop or knight. Choose the queen for this exercise.",success:"Promotion! Your pawn became a queen. A pawn can never remain on the last rank."}
+var learnPieces=[
+ {id:"pawn",title:"Pawn",fen:"7k/8/8/8/8/8/4P3/K7 w - - 0 1",from:"e2",to:"e4",rule:"Pawns move forward one square. On their first move, they may move two squares if both squares are empty.",try:"Move the pawn from e2 to e4.",extra:"Pawns capture diagonally, never straight ahead. They cannot move backwards. Reach the far end and your pawn promotes."},
+ {id:"knight",title:"Knight",fen:"7k/8/8/8/8/8/8/KN6 w - - 0 1",from:"b1",to:"c3",rule:"A knight moves in an L: two squares in one direction, then one square sideways. It is the only piece that can jump over other pieces.",try:"Move the knight from b1 to c3.",extra:"Knights are strongest near the centre, where they can reach more squares."},
+ {id:"bishop",title:"Bishop",fen:"7k/8/8/8/8/8/8/K1B5 w - - 0 1",from:"c1",to:"f4",rule:"A bishop slides any number of empty squares diagonally. It cannot jump over pieces.",try:"Move the bishop from c1 to f4.",extra:"Each bishop stays on the same colour squares for the entire game."},
+ {id:"rook",title:"Rook",fen:"7k/8/8/8/8/8/R7/K7 w - - 0 1",from:"a2",to:"a6",rule:"A rook slides any number of empty squares horizontally or vertically. It cannot move diagonally or jump.",try:"Move the rook from a2 to a6.",extra:"Rooks become powerful on open files and ranks. Castling also moves a rook."},
+ {id:"queen",title:"Queen",fen:"7k/8/8/8/3Q4/8/8/K7 w - - 0 1",from:"d4",to:"h4",rule:"The queen combines rook and bishop movement: any number of squares horizontally, vertically, or diagonally.",try:"Move the queen from d4 to h4.",extra:"The queen is powerful, but avoid exposing her to attacks early in the game."},
+ {id:"king",title:"King",fen:"7k/8/8/8/4K3/8/8/8 w - - 0 1",from:"e4",to:"e5",rule:"The king moves one square in any direction. It may never move onto an attacked square.",try:"Move the king from e4 to e5.",extra:"The king is the most important piece. In the opening and middlegame, keep it safe; in the endgame, bring it toward the action."}
 ];
-var learnMissionIndex=0,learnGame=null,learnSelected=null,learnMissionDone={};
-function learnStart(index){
- learnMissionIndex=Math.max(0,Math.min(learnMissions.length-1,index));
- var m=learnMissions[learnMissionIndex];learnGame=new Chess(m.fen);learnSelected=null;
- render();
-}
-function learnBoard(){
- if(!learnGame)return '';
- var board=learnGame.board(),legal=learnSelected?learnGame.moves({square:learnSelected,verbose:true}).map(function(x){return x.to}):'',out='<div class="board" id="learn-board">';
+var learnPieceIndex=0,learnGame=null,learnSelected=null,learnDone={};
+var learnGambitLines=[
+ {name:"Evans Gambit",side:"White",level:"Intermediate",idea:"White gives the b-pawn to gain time, open lines and build a fast attack against Black's centre.",risk:"If the attack fades, White may simply be a pawn down.",moves:["e4","e5","Nf3","Nc6","Bc4","Bc5","b4","Bxb4","c3","Ba5","d4","exd4","O-O"]},
+ {name:"King's Gambit",side:"White",level:"Intermediate",idea:"White offers the f-pawn to open the f-file and accelerate development toward the black king.",risk:"The king can become exposed and Black can decline the gambit.",moves:["e4","e5","f4","exf4","Nf3","g5","Bc4"]},
+ {name:"Queen's Gambit",side:"White",level:"Beginner–Intermediate",idea:"White offers the c-pawn to gain central control and rapid development. It is often a positional offer rather than a pawn that can safely be kept.",risk:"Learn the central plans; blindly trying to win the pawn can leave White behind in development.",moves:["d4","d5","c4","e6","Nc3","Nf6","Bg5","Be7","e3","O-O"]},
+ {name:"Danish Gambit",side:"White",level:"Advanced",idea:"White offers one or two pawns for open diagonals and very rapid bishop development.",risk:"Black can return material to consolidate; accurate defence can leave White short of pawns.",moves:["e4","e5","d4","exd4","c3","dxc3","Bc4","cxb2","Bxb2"]},
+ {name:"Smith–Morra Gambit",side:"White",level:"Advanced",idea:"Against the Sicilian, White gives a pawn for quick development, open files and active piece play.",risk:"Black can decline or return the pawn and aim for a solid position.",moves:["e4","c5","d4","cxd4","c3","dxc3","Nxc3"]},
+ {name:"Budapest Gambit",side:"Black",level:"Intermediate",idea:"Black offers the e-pawn for active piece play and pressure on White's centre.",risk:"White can return the pawn at the right moment and aim to keep a space advantage.",moves:["d4","Nf6","c4","e5","dxe5","Ng4","Nf3","Nc6"]},
+ {name:"Marshall Attack",side:"Black",level:"Advanced",idea:"In the Ruy Lopez, Black sacrifices a pawn for a direct initiative and attacking chances against White's king.",risk:"It is a sharp, theory-heavy line; White has several defensive resources.",moves:["e4","e5","Nf3","Nc6","Bb5","a6","Ba4","Nf6","O-O","Be7","Re1","b5","Bb3","O-O","c3","d5"]}
+];
+var learnGambitIndex=0,learnGambitPly=0,learnGambitGame=null,learnGambitError="";
+function learnInitPiece(){var p=learnPieces[learnPieceIndex];learnGame=new Chess(p.fen);learnSelected=null}
+function learnStartPiece(i){learnPieceIndex=Math.max(0,Math.min(learnPieces.length-1,i));learnInitPiece();render()}
+function learnBoard(game,selected){
+ if(!game)return '';
+ var board=game.board(),legal=selected?game.moves({square:selected,verbose:true}).map(function(x){return x.to}):'',out='<div class="board" id="learn-board">';
  for(var r=0;r<8;r++)for(var c=0;c<8;c++){
   var sq="abcdefgh"[c]+(8-r),p=board[r][c],cls="sq "+((r+c)%2===0?"light":"dark");
-  if(learnSelected===sq)cls+=" selected";
+  if(selected===sq)cls+=" selected";
   if(legal.indexOf(sq)>=0)cls+=" legal"+(p?" occupied":"");
   out+='<div class="'+cls+'" data-square="'+sq+'" onclick="learnTap(\''+sq+'\')">'+(p?chessPieceVisual(p.type,p.color==="w"?"white":"black"):'')+'</div>';
  }
  return out+'</div>';
 }
 function learnTap(square){
- if(!learnGame||learnMissionDone[learnMissions[learnMissionIndex].id])return;
- var m=learnMissions[learnMissionIndex],p=learnGame.get(square);
- if(!learnSelected){
-  if(p&&p.color==="w"){learnSelected=square;render()}return;
- }
+ if(!learnGame)return;var p=learnGame.get(square),lesson=learnPieces[learnPieceIndex];
+ if(!learnSelected){if(p&&p.color==="w"){learnSelected=square;render()}return}
  if(p&&p.color==="w"){learnSelected=square;render();return}
- var from=learnSelected,attempt=learnGame.move({from:from,to:square,promotion:m.promotion||"q"});
- if(!attempt){learnSelected=null;render();toast("That move is not legal. Try a highlighted square.");return}
- learnSelected=null;
- if(attempt.from===m.from&&attempt.to===m.to&&(!m.promotion||attempt.promotion===m.promotion)){
-  learnMissionDone[m.id]=true;toast("Lesson complete! ✨");
- }else{
-  learnGame.undo();toast("Legal move, but not the move this lesson is practising. Try again.");
- }
- render();
+ var m=learnGame.move({from:learnSelected,to:square,promotion:"q"});
+ if(!m){learnSelected=null;toast("That square is not a legal move. Follow the highlighted squares.");render();return}
+ if(m.from===lesson.from&&m.to===lesson.to){learnDone[lesson.id]=true;toast("Piece lesson complete! 🐾")}
+ else{learnGame.undo();toast("Good try! This exercise is practising a different move.")}
+ learnSelected=null;render();
 }
-function learnHint(){var m=learnMissions[learnMissionIndex];toast("Hint: "+m.hint)}
-function learnNext(){if(learnMissionIndex<learnMissions.length-1)learnStart(learnMissionIndex+1);else toast("You completed the current interactive course! 🐾")}
+function learnPieceReset(){learnInitPiece();render()}
+function learnNextPiece(){if(learnPieceIndex<learnPieces.length-1)learnStartPiece(learnPieceIndex+1);else toast("You have met all six chess pieces!")}
+function learnOpenGambit(i){learnGambitIndex=i;learnGambitPly=0;learnGambitError="";learnGambitGame=new Chess();for(var n=0;n<learnGambitLines[i].moves.length;n++){var check=new Chess();for(var k=0;k<n;k++)check.move(learnGambitLines[i].moves[k]);if(!check.move(learnGambitLines[i].moves[n])){learnGambitError="This line needs correction at "+learnGambitLines[i].moves[n];break}}render()}
+function learnGambitNext(){var g=learnGambitLines[learnGambitIndex];if(learnGambitPly>=g.moves.length)return;var m=learnGambitGame.move(g.moves[learnGambitPly]);if(!m){learnGambitError="Unable to play "+g.moves[learnGambitPly];toast(learnGambitError);return}learnGambitPly++;render()}
+function learnGambitBack(){if(learnGambitPly<=0)return;learnGambitGame=new Chess();for(var i=0;i<learnGambitPly-1;i++)learnGambitGame.move(learnGambitLines[learnGambitIndex].moves[i]);learnGambitPly--;render()}
+function learnGambitReset(){learnGambitGame=new Chess();learnGambitPly=0;learnGambitError="";render()}
 function learn(){
- var m=learnMissions[learnMissionIndex],done=learnMissions.filter(function(x){return !!learnMissionDone[x.id]}).length;
- return pageHead('CHESS ACADEMY','Learn by playing.','Move the pieces yourself. ChessNova checks your moves and explains what you just learned.')+
- '<div class="card" style="margin-bottom:14px"><div class="eyebrow">YOUR TRAINING PATH</div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><strong>'+done+' / '+learnMissions.length+' challenges completed</strong><span class="pill">Interactive course</span></div><div class="eval" style="margin-top:10px"><span style="width:'+(done/learnMissions.length*100)+'%;background:var(--accent)"></span></div><div class="tabs" style="margin:14px 0 0">'+learnMissions.map(function(x,i){return '<button class="tab '+(i===learnMissionIndex?'active':'')+'" onclick="learnStart('+i+')">'+(learnMissionDone[x.id]?'✓ ':'')+(i+1)+'. '+x.title+'</button>'}).join('')+'</div></div>'+
- '<div class="game-layout"><div class="board-wrap"><div class="player-line"><div class="player-meta"><div class="avatar">🐱</div><div><strong>Practice board</strong><small>White to move · Try the highlighted legal squares</small></div></div><span class="pill">'+m.level+'</span></div>'+learnBoard()+'<div class="board-foot"><span>'+(learnMissionDone[m.id]?'Challenge completed ✓':'Select a white piece, then its destination')+'</span><span>'+m.title+'</span></div></div>'+
- '<div class="game-panel"><div class="card"><div class="eyebrow">CHALLENGE '+(learnMissionIndex+1)+' OF '+learnMissions.length+'</div><h2 style="margin:7px 0">'+m.title+'</h2><p class="muted" style="line-height:1.65">'+m.goal+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" onclick="learnHint()">💡 Hint</button><button class="btn ghost small" onclick="learnStart('+learnMissionIndex+')">↻ Reset board</button></div></div>'+
- (learnMissionDone[m.id]?'<div class="card" style="border-color:var(--accent)"><strong>🐾 Well played!</strong><p style="line-height:1.6">'+m.success+'</p><button class="btn primary" onclick="learnNext()">'+(learnMissionIndex===learnMissions.length-1?'Finish course':'Next challenge →')+'</button></div>':'<div class="card"><strong>What to do</strong><p class="muted" style="line-height:1.6">1. Tap a white piece. 2. Tap its destination. 3. If the move is right, the lesson unlocks with an explanation.</p></div>')+
- '<div class="card"><strong>Learn at your pace</strong><p class="muted" style="font-size:11px;line-height:1.6">Wrong moves are safely undone. You can retry or reset at any time. Your normal game and rating are not affected.</p></div></div></div>'+
- '<div class="card" style="margin-top:16px"><div class="eyebrow">COMING UP IN YOUR TRAINING PATH</div><div class="grid cols-3"><div class="lesson"><div class="lesson-icon">♚</div><div><strong>Escape check</strong><small>Find a legal way out of check.</small></div></div><div class="lesson"><div class="lesson-icon">⚔️</div><div><strong>Win material</strong><small>Practise forks, pins and captures.</small></div></div><div class="lesson"><div class="lesson-icon">♟</div><div><strong>Opening plans</strong><small>Play opening moves against a live reply.</small></div></div></div></div>';
+ if(!learnGame)learnInitPiece();
+ var p=learnPieces[learnPieceIndex],done=learnPieces.filter(function(x){return !!learnDone[x.id]}).length,g=learnGambitLines[learnGambitIndex];
+ return pageHead('CHESS ACADEMY','Learn chess by doing.','Choose a beginner piece lesson or explore advanced opening gambits move by move.')+
+ '<div class="tabs"><button class="tab active" onclick="document.getElementById(\'learn-beginner\').scrollIntoView({behavior:\'smooth\'})">🐣 Beginner · Piece school</button><button class="tab" onclick="document.getElementById(\'learn-advanced\').scrollIntoView({behavior:\'smooth\'})">♛ Advanced · Gambit library</button></div>'+
+ '<section id="learn-beginner" class="card" style="margin-bottom:16px"><div class="eyebrow">LEVEL 1 · BEGINNER</div><h2 style="margin:5px 0">Piece school</h2><p class="muted">Learn what every piece does. Select a lesson, then move the piece on the board yourself. The board only accepts legal moves.</p><div class="tabs">'+learnPieces.map(function(x,i){return '<button class="tab '+(i===learnPieceIndex?'active':'')+'" onclick="learnStartPiece('+i+')">'+(learnDone[x.id]?'✓ ':'')+x.title+'</button>'}).join('')+'</div><div class="game-layout"><div class="board-wrap"><div class="player-line"><strong>'+p.title+' practice board</strong><span class="pill">'+done+'/6 learned</span></div>'+learnBoard(learnGame,learnSelected)+'<div class="board-foot"><span>Select the '+p.title.toLowerCase()+' and choose a highlighted square.</span><span>'+ (learnDone[p.id]?'Completed ✓':'Practice')+'</span></div></div><div class="game-panel"><div class="card"><div class="eyebrow">HOW IT MOVES</div><h3>'+p.title+'</h3><p style="line-height:1.7">'+p.rule+'</p><div class="card" style="background:var(--panel2)"><strong>Your turn</strong><p class="muted">'+p.try+'</p></div><p class="muted" style="line-height:1.6">'+p.extra+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" onclick="learnPieceReset()">↻ Reset</button><button class="btn primary small" onclick="learnNextPiece()">'+(learnPieceIndex===5?'Finish pieces':'Next piece →')+'</button></div></div></div></div></section>'+
+ '<section id="learn-advanced" class="card"><div class="eyebrow">LEVEL 3 · ADVANCED</div><h2 style="margin:5px 0">Gambit library</h2><p class="muted">Choose an opening sacrifice. Step through the actual moves on the chessboard and learn the idea behind it.</p><div class="grid cols-3">'+learnGambitLines.map(function(x,i){return '<button class="lesson" style="text-align:left;cursor:pointer" onclick="learnOpenGambit('+i+')"><div class="lesson-icon">♟</div><div><strong>'+x.name+'</strong><small>'+x.side+' · '+x.level+'</small></div></button>'}).join('')+'</div><div class="divider" style="margin:16px 0"></div><div class="game-layout"><div class="board-wrap"><div class="player-line"><strong>'+g.name+'</strong><span class="pill">'+learnGambitPly+'/'+g.moves.length+' half-moves</span></div>'+learnBoard(learnGambitGame||new Chess(),null)+'<div class="board-foot"><span>Opening demonstration · White at bottom</span><span>'+ (learnGambitPly===g.moves.length?'Line complete':'Follow the next move')+'</span></div></div><div class="game-panel"><div class="card"><div class="eyebrow">'+g.side+' · '+g.level+'</div><h3>'+g.name+'</h3><p style="line-height:1.6">'+g.idea+'</p><p class="muted" style="line-height:1.6"><strong>Risk:</strong> '+g.risk+'</p><div class="card" style="background:var(--panel2)"><strong>Next move</strong><p class="muted">'+(learnGambitPly<g.moves.length?g.moves[learnGambitPly]:'End of sample line')+'</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" onclick="learnGambitBack()" '+(learnGambitPly===0?'disabled':'')+'>← Back</button><button class="btn primary small" onclick="learnGambitNext()" '+(learnGambitPly===g.moves.length?'disabled':'')+'>Next move →</button><button class="btn ghost small" onclick="learnGambitReset()">↻ Start</button></div><p class="muted" style="font-size:10px">Sample line for learning, not a complete opening repertoire.</p></div></div></div></section>';
 }
 
 function learnOpen(id){
