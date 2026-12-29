@@ -392,10 +392,18 @@ function choosePieces(i){if(!pieceSkins[i])return;pieceSkin=pieceSkins[i];localS
 function setPalette(i,el){chooseSkin(i);$$('.color-dot').forEach(x=>x.classList.remove('active'));if(el)el.classList.add('active')}
 var dailyPuzzleSet=[
  {id:"mate-net-01",fen:"7k/8/5KQ1/8/8/8/8/8 w - - 0 1",solution:"Qg7#",title:"The protected queen",theme:"Checkmate in one",hint:"The queen can move next to the black king because your king protects the destination.",explain:"Qg7 is checkmate. The queen checks along the seventh rank and controls the escape squares; the white king protects the queen on g7."},
- {id:"mate-net-02",fen:"7k/5K2/4Q3/8/8/8/8/8 w - - 0 1",solution:"Qg8#",title:"Queen on the back rank",theme:"Checkmate in one",hint:"Look for a queen move that gives check right beside the black king. Your king protects the landing square.",explain:"Qg8 is checkmate. The queen checks the king on h8 and is protected by the white king on f7."},
+ {id:"mate-net-02",fen:"7k/5K2/6Q1/8/8/8/8/8 w - - 0 1",solution:"Qg8#",title:"Queen on the back rank",theme:"Checkmate in one",hint:"Look for a queen move that gives check right beside the black king. Your king protects the landing square.",explain:"Qg8 is checkmate. The queen checks the king on h8 and is protected by the white king on f7."},
  {id:"mate-net-03",fen:"7k/2Q5/5K2/8/8/8/8/8 w - - 0 1",solution:"Qg7#",title:"A queen-and-king net",theme:"Checkmate in one",hint:"The g7 square is defended by your king. Can the queen reach it with check?",explain:"Qg7 is checkmate. The queen gives check on the diagonal to h8 and the white king protects g7."}
 ];
 var puzzleGame=null,puzzleSelected=null,puzzleHint=false,puzzleMessage="",puzzleSolved=false,puzzleDateKey="",puzzleHistory={};
+async function puzzleLoadCloud(){
+ if(!chessNovaClient||!chessNovaUser||!chessNovaUser.email_confirmed_at)return;
+ var r=await chessNovaClient.from('daily_puzzle_completions').select('puzzle_date,puzzle_id').eq('user_id',chessNovaUser.id).order('puzzle_date',{ascending:false}).limit(365);
+ if(r.error){console.warn('Puzzle history sync failed:',r.error.message);return}
+ (r.data||[]).forEach(function(row){puzzleHistory[row.puzzle_date]=row.puzzle_id});
+ localStorage.setItem('chessnova-puzzle-history',JSON.stringify(puzzleHistory));
+ puzzleInit();if(current==='puzzles')render();
+}
 function puzzleTodayKey(){return new Date().toISOString().slice(0,10)}
 function puzzleToday(){var d=new Date(puzzleTodayKey()+"T00:00:00Z"),day=Math.floor(d.getTime()/86400000);return dailyPuzzleSet[((day%dailyPuzzleSet.length)+dailyPuzzleSet.length)%dailyPuzzleSet.length]}
 function puzzleInit(){
@@ -425,7 +433,7 @@ function puzzleTap(square){
    if(move&&move.san===puzzleToday().solution){
     puzzleSolved=true;puzzleMessage="Brilliant! Correct — "+move.san+" is checkmate.";
     puzzleHistory[puzzleDateKey]=puzzleToday().id;localStorage.setItem('chessnova-puzzle-history',JSON.stringify(puzzleHistory));
-    if(chessNovaClient&&chessNovaUser&&chessNovaUser.email_confirmed_at)chessNovaClient.from('daily_puzzle_completions').upsert({user_id:chessNovaUser.id,puzzle_date:puzzleDateKey,puzzle_id:puzzleToday().id},{onConflict:'user_id,puzzle_date'}).then(function(r){if(r.error)console.warn('Puzzle completion sync failed:',r.error.message)});
+    if(chessNovaClient&&chessNovaUser&&chessNovaUser.email_confirmed_at)chessNovaClient.from('daily_puzzle_completions').insert({user_id:chessNovaUser.id,puzzle_date:puzzleDateKey,puzzle_id:puzzleToday().id}).then(function(r){if(r.error)console.warn('Puzzle completion sync failed:',r.error.message)});
    }else{if(move)puzzleGame.undo();puzzleMessage="Not quite. Look for a move that checkmates immediately."}
    render();return;
   }
