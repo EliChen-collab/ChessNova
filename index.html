@@ -462,6 +462,7 @@ function learnGambitBack(){if(learnGambitPly<=0)return;learnGambitGame=new Chess
 function learnGambitReset(){learnGambitGame=new Chess();learnGambitPly=0;learnGambitError="";render()}
 function learn(){
  if(!learnGame)learnInitPiece();
+ if(!learnGambitGame)learnGambitGame=new Chess();
  var p=learnPieces[learnPieceIndex],done=learnPieces.filter(function(x){return !!learnDone[x.id]}).length,g=learnGambitLines[learnGambitIndex];
  return pageHead('CHESS ACADEMY','Learn chess by doing.','Choose a beginner piece lesson or explore advanced opening gambits move by move.')+
  '<div class="tabs"><button class="tab active" onclick="document.getElementById(\'learn-beginner\').scrollIntoView({behavior:\'smooth\'})">🐣 Beginner · Piece school</button><button class="tab" onclick="document.getElementById(\'learn-advanced\').scrollIntoView({behavior:\'smooth\'})">♛ Advanced · Gambit library</button></div>'+
