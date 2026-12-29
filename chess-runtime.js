@@ -224,9 +224,30 @@ function chessSearch(game,depth,alpha,beta,ply) {
   }
   return best;
 }
+function chessHumanOpeningMove(moves,elo) {
+  // A small, flexible opening repertoire: the bot should meet common ideas naturally,
+  // not play a memorised single line every game.
+  var h=chessGame.history(),line=null,acceptChance=elo>=2400?.72:elo>=1600?.78:.84;
+  if(h.length===3&&h[0]==="e4"&&h[1]==="e5"&&h[2]==="f4"){
+    if(Math.random()<acceptChance)line=[["e7","f4"]];
+    else line=[["d7","d5"],["f8","c5"],["g8","f6"]];
+  } else if(h.length===1&&h[0]==="e4"){
+    line=[["e7","e5"],["c7","c5"],["e7","e6"],["c7","c6"]];
+  } else if(h.length===3&&h[0]==="e4"&&h[1]==="e5"&&h[2]==="Nf3"){
+    line=[["b8","c6"],["d7","d6"],["g8","f6"]];
+  } else if(h.length===5&&h[0]==="e4"&&h[1]==="e5"&&h[2]==="Nf3"&&h[3]==="Nc6"&&h[4]==="Bc4"){
+    line=[["f8","c5"],["g8","f6"],["f7","f5"]];
+  }
+  if(!line)return null;
+  var options=line.map(function(pair){return moves.find(function(m){return m.from===pair[0]&&m.to===pair[1]})}).filter(Boolean);
+  if(!options.length)return null;
+  return options[Math.floor(Math.random()*options.length)];
+}
 function chessChooseBotMove() {
   var elo=Number(bots[(selectedBot===null?8:selectedBot)][1]), depth=elo>=2600?4:elo>=2000?3:elo>=1000?2:1;
   var moves=chessGame.moves({verbose:true}), scored=[];
+  var openingMove=chessHumanOpeningMove(moves,elo);
+  if(openingMove)return openingMove;
   moves.forEach(function(m){
     chessGame.move({from:m.from,to:m.to,promotion:m.promotion||"q"});
     var score=chessSearch(chessGame,depth-1,-Infinity,Infinity,0);chessGame.undo();
@@ -235,6 +256,14 @@ function chessChooseBotMove() {
   scored.sort(function(a,b){return a.score-b.score});
   var mistake=elo<=800?.3:elo<=1200?.2:elo<=1800?.12:elo<=2400?.06:.025;
   var chosen=scored[0];
+  // Human-like variety: choose among moves close to the best score, rather than
+  // always selecting the same engine move. Weaker bots consider a wider band.
+  var band=elo<=800?115:elo<=1200?75:elo<=1800?42:elo<=2400?22:10;
+  var near=scored.filter(function(x){return x.score<=scored[0].score+band});
+  if(near.length>1){
+    var weights=near.map(function(x,i){return 1/(1+i*.85)}),total=weights.reduce(function(a,b){return a+b},0),pick=Math.random()*total;
+    for(var n=0;n<near.length;n++){pick-=weights[n];if(pick<=0){chosen=near[n];break;}}
+  }
   if(Math.random()<mistake&&scored.length>1)chosen=scored[Math.min(scored.length-1,Math.floor(Math.random()*Math.min(5,scored.length)))];
   return chosen&&chosen.move;
 }
