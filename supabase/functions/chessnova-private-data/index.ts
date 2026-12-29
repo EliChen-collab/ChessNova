@@ -53,7 +53,7 @@ const boardSkins = new Set([
 const pieceSkins = new Set([
   "Original Staunton", "Cat Café Cats", "Strawberry Kittens", "Calico Cats", "Witch Cats",
   "Space Cats", "Sushi Kittens", "Royal Purrs", "Royal Porcelain", "Neon Arcade",
-  "Woodland Spirits", "Pixel Chess", "Celestial Gold",
+  "Woodland Spirits", "Pixel Chess", "Celestial Gold", "Orange Cream Kingdom",
 ]);
 function validatePayload(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid player data.");
