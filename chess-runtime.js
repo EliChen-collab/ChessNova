@@ -283,15 +283,31 @@ function chessApplyRating(result) {
   var variance=1/(q*q*g*g*expected*(1-expected));
   var oldRating=chessPlayerRating, oldRD=chessPlayerRD;
   var newRD=Math.sqrt(1/(1/(oldRD*oldRD)+1/variance));
-  chessPlayerRating=Math.round(oldRating+q/(1/(oldRD*oldRD)+1/variance)*g*(result-expected));
+  var raw=q/(1/(oldRD*oldRD)+1/variance)*g*(result-expected);
+  var delta=Math.round(raw*1.4);
+  if(result===1)delta=Math.max(12,delta);
+  else if(result===0.5)delta=Math.max(8,delta);
+  chessPlayerRating=Math.max(100,oldRating+delta);
   chessPlayerRD=Math.max(45,Math.round(newRD));
   localStorage.setItem("chessnova-rating",String(chessPlayerRating));
   localStorage.setItem("chessnova-rd",String(chessPlayerRD));
   chessRecordGame(result,oldRating);
   if(typeof accountSaveRating==="function")accountSaveRating();
   if(typeof accountPaint==="function")accountPaint();
-  var delta=chessPlayerRating-oldRating;
-  return " Rating "+(delta>=0?"+":"")+delta+" · New rating "+chessPlayerRating+".";
+  var actualDelta=chessPlayerRating-oldRating;
+  return " Rating "+(actualDelta>=0?"+":"")+actualDelta+" · New rating "+chessPlayerRating+".";
+}
+function chessResetRatingPoints(){
+  if(!window.confirm("Reset your rating points to 1,200? Your games and puzzle history will stay saved."))return;
+  chessPlayerRating=1200;chessPlayerRD=350;
+  localStorage.setItem("chessnova-rating","1200");
+  localStorage.setItem("chessnova-rd","350");
+  chessStats.peak_rating=1200;
+  chessStatsSaveLocal();
+  if(typeof accountSaveRating==="function")accountSaveRating();
+  if(typeof accountPaint==="function")accountPaint();
+  toast("Rating points reset to 1,200. Game history preserved.");
+  render();
 }
 function chessShowEndEffect(kind,detail) {
   var data={
