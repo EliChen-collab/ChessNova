@@ -293,13 +293,40 @@ function chessApplyRating(result) {
   var delta=chessPlayerRating-oldRating;
   return " Rating "+(delta>=0?"+":"")+delta+" · New rating "+chessPlayerRating+".";
 }
+function chessShowEndEffect(kind,detail) {
+  var data={
+    win:{emoji:"🏆",title:"Checkmate!",subtitle:"A brilliant finish. The café is cheering for you!",eyebrow:"VICTORY",particles:["✨","🐾","⭐","🎉","♟"]},
+    loss:{emoji:"💔",title:"Defeat",subtitle:"Every game is a lesson. Take a breath and come back stronger.",eyebrow:"MATCH COMPLETE",particles:["🍂","💫","🐾"]},
+    draw:{emoji:"🤝",title:"It's a draw!",subtitle:"A hard-fought game — neither side could break through.",eyebrow:"DRAW",particles:["✨","🤍","🐾","⭐"]},
+    stalemate:{emoji:"🕊️",title:"Stalemate",subtitle:"No legal moves, but the king isn't in check. The game is drawn.",eyebrow:"DRAW BY STALEMATE",particles:["🕊️","✨","🐾"]},
+    resign:{emoji:"🏳️",title:"You resigned",subtitle:"The game is over. There is always another match to play.",eyebrow:"RESIGNATION",particles:["🍂","🐾","💫"]}
+  }[kind]||{emoji:"♟️",title:"Game over",subtitle:"Thanks for playing ChessNova.",eyebrow:"MATCH COMPLETE",particles:["✨","🐾"]};
+  var bits="";
+  for(var i=0;i<28;i++){
+    var left=Math.round((i*37+13)%100),delay=((i*17)%18)/10,duration=2.4+((i*11)%18)/10;
+    var symbol=data.particles[i%data.particles.length];
+    bits+='<span class="cn-end-particle" style="left:'+left+'%;animation-delay:'+delay+'s;animation-duration:'+duration+'s">'+symbol+'</span>';
+  }
+  var root=document.getElementById("modal-root");
+  if(!root)return;
+  root.innerHTML='<style>@keyframes cn-end-rise{0%{transform:translateY(35px) rotate(-15deg) scale(.5);opacity:0}15%{opacity:1}100%{transform:translateY(-340px) rotate(25deg) scale(1.15);opacity:0}}@keyframes cn-end-pop{0%{transform:translateY(24px) scale(.82);opacity:0}65%{transform:translateY(-4px) scale(1.035);opacity:1}100%{transform:translateY(0) scale(1);opacity:1}}@keyframes cn-end-glow{0%,100%{box-shadow:0 0 0 0 #e7b76b00}50%{box-shadow:0 0 42px 8px #e7b76b55}}.cn-end-stage{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2}.cn-end-particle{position:absolute;bottom:-36px;font-size:22px;animation:cn-end-rise 3s ease-in infinite;filter:drop-shadow(0 3px 5px #0002)}.cn-end-card{position:relative;z-index:3;text-align:center;max-width:420px;width:calc(100% - 34px);padding:30px 26px;border:1px solid #e8cfc3;border-radius:24px;background:linear-gradient(145deg,#fffaf4,#f9e8df);color:#503c34;box-shadow:0 22px 80px #24150f55;animation:cn-end-pop .55s cubic-bezier(.2,.8,.2,1) both}.cn-end-icon{font-size:58px;line-height:1.25;animation:cn-end-glow 2.4s ease-in-out infinite;border-radius:50%;width:92px;height:92px;display:grid;place-items:center;margin:5px auto 16px}.cn-end-card h2{font:800 30px Manrope,sans-serif;margin:5px 0 9px}.cn-end-card p{color:#927b70;line-height:1.65;margin:0 auto 20px}.cn-end-card .eyebrow{letter-spacing:2px;font-size:10px;font-weight:800;color:#b07868}.cn-end-actions{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}.cn-end-actions button{border:0;border-radius:12px;padding:11px 17px;font-weight:700;background:#795548;color:white}.cn-end-actions button.secondary{background:#f0ddd3;color:#694d43}</style><div class="modal-back" style="z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px"><div class="cn-end-stage">'+bits+'</div><section class="cn-end-card" role="dialog" aria-modal="true"><div class="eyebrow">'+data.eyebrow+'</div><div class="cn-end-icon">'+data.emoji+'</div><h2>'+data.title+'</h2><p>'+data.subtitle+(detail?' '+detail:'')+'</p><div class="cn-end-actions"><button onclick="document.getElementById(\'modal-root\').innerHTML=\'\'">View board</button><button class="secondary" onclick="document.getElementById(\'modal-root\').innerHTML=\'\';startGame(selectedTime)">Play again</button></div></section></div>';
+}
 function chessFinish() {
   chessBotThinking=false;
-  if(chessLocalMode){chessResult=chessStatusText();render();return;}
-  var result=chessGame.in_checkmate()?(chessGame.turn()==="w"?0:1):.5;
-  if(chessGame.in_stalemate()||chessGame.in_draw())result=.5;
+  var isMate=chessGame.in_checkmate(),isStale=chessGame.in_stalemate(),isDraw=chessGame.in_draw();
+  if(chessLocalMode){
+    chessResult=chessStatusText();render();
+    if(isMate){var winner=chessGame.turn()==="w"?"b":"w";chessShowEndEffect("win",chessLocalNames[winner]+" wins by checkmate.");}
+    else if(isStale)chessShowEndEffect("stalemate");
+    else if(isDraw)chessShowEndEffect("draw");
+    return;
+  }
+  var result=isMate?(chessGame.turn()==="w"?0:1):.5;
   chessResult=chessStatusText()+chessApplyRating(result);
   render();
+  if(isMate)chessShowEndEffect(result===1?"win":"loss");
+  else if(isStale)chessShowEndEffect("stalemate");
+  else if(isDraw)chessShowEndEffect("draw");
 }
 function chessUndo() {
   if(!chessGame)return;
@@ -312,6 +339,6 @@ function chessUndo() {
   render();
 }
 function chessTogglePause(){chessPaused=!chessPaused;if(chessPaused&&chessBotTimer!==null){window.clearTimeout(chessBotTimer);chessBotTimer=null;chessBotThinking=false;}render();if(!chessPaused&&chessGame&&!chessGame.game_over()&&chessGame.turn()!==chessPlayerColor&&!chessBotThinking){chessBotThinking=true;render();var id=chessGameId;if(chessBotTimer!==null)window.clearTimeout(chessBotTimer);chessBotTimer=window.setTimeout(function(){chessBotTimer=null;if(id===chessGameId)chessBotMove()},900)}}
-function chessOfferDraw(){if(!chessGame||chessIsTerminal())return;var score=chessEvaluate(chessGame);if(Math.abs(score)<=110){chessResult="Draw agreed."+chessApplyRating(.5);render()}else toast("The bot declines the draw offer.")}
-function chessResign(){if(!chessGame||chessIsTerminal())return;chessResult="You resigned — "+bots[(selectedBot===null?8:selectedBot)][0]+" wins."+chessApplyRating(0);chessBotThinking=false;render()}
+function chessOfferDraw(){if(!chessGame||chessIsTerminal())return;var score=chessEvaluate(chessGame);if(Math.abs(score)<=110){chessResult="Draw agreed."+chessApplyRating(.5);render();chessShowEndEffect("draw","Both sides agreed to a draw.")}else toast("The bot declines the draw offer.")}
+function chessResign(){if(!chessGame||chessIsTerminal())return;chessResult="You resigned — "+bots[(selectedBot===null?8:selectedBot)][0]+" wins."+chessApplyRating(0);chessBotThinking=false;render();chessShowEndEffect("resign")}
 function chessCopyPGN(){if(!chessGame)return;var p=chessGame.pgn();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(p).then(function(){toast("PGN copied.")}).catch(function(){toast("Could not copy PGN.")});else toast("Clipboard is unavailable in this browser.")}
