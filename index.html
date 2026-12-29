@@ -411,7 +411,7 @@ async function chooseSkin(i){
  render();
  let synced=false;
  if(typeof accountSaveRating==='function')synced=await accountSaveRating();
- toast(boardSkin+(synced?' saved to your account':' applied on this device'+(chessNovaUser?' · account sync unavailable':' · sign in to sync')));
+ toast(boardSkin+(synced?' saved to your account':' applied on this device · '+(accountLastSyncError||'account sync unavailable')));
 }
 async function choosePieces(i){
  if(!pieceSkins[i])return;
@@ -421,7 +421,7 @@ async function choosePieces(i){
  render();
  let synced=false;
  if(typeof accountSaveRating==='function')synced=await accountSaveRating();
- toast(pieceSkin+(synced?' saved to your account':' selected on this device'+(chessNovaUser?' · account sync unavailable':' · sign in to sync')));
+ toast(pieceSkin+(synced?' saved to your account':' selected on this device · '+(accountLastSyncError||'account sync unavailable')));
 }
 function setPalette(i,el){chooseSkin(i);$$('.color-dot').forEach(x=>x.classList.remove('active'));if(el)el.classList.add('active')}
 var dailyPuzzleSet=[
